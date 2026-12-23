@@ -123,14 +123,19 @@ function fnQrrSearch() {
     fnQrrLoad(from, to, type, user);
 }
 
-function fnQrrLoad(from, to, type, user) {
+// Show what is already stored at once; the bank check can take up to 30 seconds, so it
+// runs afterwards and updates the table when it finishes.
+function fnQrrLoad(from, to, type, user, checkBank) {
+    var filters = { from: from, to: to, type: type, user: user };
+    if (!checkBank) filters.local_only = 1;
+    var stillOpen = document.getElementById("qrrResultDiv");
     $.ajax({
         type: "POST",
         url:  "api/get_qr_payment_report.php",
         dataType: "json",
-        data: { from: from, to: to, type: type, user: user },
+        data: filters,
         success: function(res) {
-            if (!res || !res.table_html) { toastr.error("Failed to load report."); return; }
+            if (!res || !res.table_html) { if (!checkBank) toastr.error("Failed to load report."); return; }
 
             var dtBtns = [
                 {
@@ -209,7 +214,10 @@ function fnQrrLoad(from, to, type, user) {
             // Initial render for first page
             fnRenderQRThumbs();
         },
-        error: function() { toastr.error("Network error. Please try again."); }
+        error: function() { if (!checkBank) toastr.error("Network error. Please try again."); }
+    }).done(function() {
+        var same = $("#qrrFromDt").val() === from && $("#qrrToDt").val() === to && $("#qrrType").val() === type && $("#qrrUser").val() === user;
+        if (!checkBank && stillOpen.isConnected && same) fnQrrLoad(from, to, type, user, true);
     });
 }
 

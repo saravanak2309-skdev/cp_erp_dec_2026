@@ -196,11 +196,14 @@ $(document).ready(function () {
                 type: "GET",
                 url: "api/get_general_customer_name.php?mb_no=" + encodeURIComponent(mobile_no),
                 success: function (response) {
-                    if ($("#customer_mobile_no_txt").val() === mobile_no) $("#customer_name_search_txt").val(response);
+                    // Only a hint. Filling the box would also filter by that name and hide
+                    // this number's job cards saved under any other name.
+                    if ($("#customer_mobile_no_txt").val() === mobile_no && response)
+                        $("#customer_name_search_txt").attr("placeholder", response);
                 }
             });
         } else {
-            $("#customer_name_search_txt").val("");
+            $("#customer_name_search_txt").attr("placeholder", "General/Credit Name");
         }
     });
 
@@ -224,6 +227,7 @@ function fnSearch() {
         return;
     }
 
+    $('#reportResultDiv').html('<div class="text-center p-4"><i class="fa fa-spinner fa-spin"></i> Loading…</div>');
     $.ajax({
         url: 'api/get_mobile_no_history.php',
         method: 'POST',
@@ -234,7 +238,6 @@ function fnSearch() {
             filter_from_date: fromDate,
             filter_to_date: toDate
         },
-        async: false,
         success: function (response) {
             if (response !== "") {
                 $('#reportResultDiv').html(response);

@@ -16,6 +16,8 @@ mysqli_report(MYSQLI_REPORT_OFF); // must be before any include — PHP 8.1 thro
  * Returns JSON { status: "PENDING"|"SUCCESS"|"FAILED", converted_sq: null|int }
  */
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { http_response_code(200); exit; }
+session_start();
+require __DIR__ . '/require_login.php';
 header('Content-Type: application/json');
 
 include_once __DIR__ . '/../connect_db.php';
@@ -36,7 +38,7 @@ $db_row  = mysqli_fetch_assoc(
         "SELECT status FROM canara_transactions WHERE ext_transaction_id = '$safe_id' LIMIT 1")
 );
 if ($db_row && $db_row['status'] === 'SUCCESS') {
-    cb_log("[QRStatus] ext_id=$ext_id — DB already SUCCESS, skipping bank call");
+    cb_settle_advance($connection, $ext_id); // the bank's callback only updates canara_transactions
     echo json_encode(['status' => 'SUCCESS', 'converted_sq' => null]);
     exit;
 }
@@ -156,9 +158,6 @@ cb_log("[QRStatus] Final status=$status for ext_id=$ext_id");
 $converted_sq = null;
 
 if ($status === 'SUCCESS') {
-    // DEBUG: capture all keys from bank response
-    $_QR_DEBUG = ['bank_response_all_keys' => $data, 'php_now' => date('Y-m-d H:i:s'), 'php_timezone' => date_default_timezone_get()];
-
     // ── Extract RRN — bank uses 'rrn', 'bankRrn', 'bankRRN' ──────────────────
     $rrn_raw  = $data['rrn']        ?? $data['bankRrn']     ?? $data['bankRRN']
              ?? $data['bank_rrn']   ?? $data['utr']         ?? '';
@@ -233,34 +232,8 @@ if ($status === 'SUCCESS') {
         }
     }
 
-    // ── Auto-update advance payment if saved as PENDING ───────────────────────
-    $adv_tbl_chk = mysqli_query($connection, "SHOW TABLES LIKE 'advance_payment_master'");
-    if ($adv_tbl_chk && mysqli_num_rows($adv_tbl_chk) > 0) {
-        $adv_col_chk = mysqli_query($connection,
-            "SHOW COLUMNS FROM advance_payment_master LIKE 'ext_transaction_id'");
-        if ($adv_col_chk && mysqli_num_rows($adv_col_chk) > 0) {
-            $adv_res = mysqli_query($connection,
-                "SELECT * FROM advance_payment_master
-                  WHERE ext_transaction_id = '$safe_id' AND qr_payment_status = 'PENDING' LIMIT 1");
-            if ($adv_res && $adv_row = mysqli_fetch_assoc($adv_res)) {
-                $adv_id_u   = intval($adv_row['advance_id']);
-                $adv_date_j = $adv_row['advance_date'];
-                $adv_name_j = $adv_row['customer_name'];
-                $adv_mob_j  = $adv_row['customer_mobile'];
-                $adv_amt_j  = floatval($adv_row['amount']);
-                mysqli_query($connection,
-                    "UPDATE advance_payment_master SET qr_payment_status = 'PAID'
-                      WHERE advance_id = $adv_id_u");
-                if (function_exists('post_journal_single_entry')) {
-                    post_journal_single_entry(
-                        $adv_date_j, 'SB',
-                        'Advance GPay (no JC) - ' . $adv_name_j . ' / ' . $adv_mob_j,
-                        $adv_amt_j, 'ADV_' . $adv_id_u
-                    );
-                }
-            }
-        }
-    }
+    // An advance saved as "Awaiting Payment" is now paid
+    cb_settle_advance($connection, $ext_id);
 
 } elseif ($status === 'FAILED') {
     mysqli_query($connection,
@@ -271,7 +244,5 @@ if ($status === 'SUCCESS') {
     cb_log("[QRStatus] Updated canara_transactions to FAILED for ext_id=$ext_id");
 }
 
-$_out = ['status' => $status, 'converted_sq' => $converted_sq];
-if (isset($_QR_DEBUG)) $_out['_DEBUG'] = $_QR_DEBUG;
-echo json_encode($_out);
+echo json_encode(['status' => $status, 'converted_sq' => $converted_sq]);
 ?>

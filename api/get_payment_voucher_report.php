@@ -1,6 +1,8 @@
 <?php
 session_start();
+require __DIR__ . '/require_login.php';
 include("../connect_db.php");
+$_POST = cp_sql_safe($_POST); // names and codes may contain quotes
 $result="Failed"; 
 if(isset($_POST['type']))
 {
@@ -8,7 +10,7 @@ if(isset($_POST['type']))
 	{
 		$from = date("Y-m-d", strtotime($_POST['from']));
 		$to = date("Y-m-d", strtotime($_POST['to'])); 
-		$account_head = mysqli_real_escape_string($connection, $_POST['ah']); 
+		$account_head = $_POST['ah']; // made safe above 
 		$total_amount=0;
 		$sql="SELECT * FROM  payment_voucher where voucher_date >= '".$from."' and   voucher_date <= '".$to."' ";  
 		//echo  "ACH".$account_head."-----" ;
@@ -20,57 +22,57 @@ if(isset($_POST['type']))
 		if($query=mysqli_query($connection,$sql))
 		{
 			$result.='<table class="table table-bordered table-hover table-condensed table-striped " id="resultDetailTable">';
-				$result=$result.'<thead class="table-dark">';
-				$result=$result.'<tr> ';
-				$result=$result.'<th>Date</th>';
-				$result=$result.'<th>Acc. Head</th>'; 
-				$result=$result.'<th>Vendor Name</th>'; 
-				$result=$result.'<th>Ref No</th>'; 
-				$result=$result.'<th>Vh No</th>';
-				$result=$result.'<th>Amount</th>'; 
-				$result=$result.'<th>Comments</th>';
-				$result=$result.'<th>Actions</th>'; 
-				$result=$result.'</tr>';
-				$result=$result.'</thead>';
-				$result=$result.'<tbody>';
+				$result.='<thead class="table-dark">';
+				$result.='<tr> ';
+				$result.='<th>Date</th>';
+				$result.='<th>Acc. Head</th>'; 
+				$result.='<th>Vendor Name</th>'; 
+				$result.='<th>Ref No</th>'; 
+				$result.='<th>Vh No</th>';
+				$result.='<th>Amount</th>'; 
+				$result.='<th>Comments</th>';
+				$result.='<th>Actions</th>'; 
+				$result.='</tr>';
+				$result.='</thead>';
+				$result.='<tbody>';
 				$i=1;
 			if(mysqli_num_rows($query)>0)
 			{ 
 				 while($row=mysqli_fetch_array($query)) 
 				 {
-					$result=$result.'<tr>';
-					//$result=$result.'<td>'.$i.'</td>';
-					$result=$result.'<td>'.date("d-m-Y", strtotime($row["voucher_date"])).'</td>';
-					$result=$result.'<td>'.$row["account_head"].'</td>'; 
-					$result=$result.'<td>'.$row["vendor_name"].'</td>'; 
-					$result=$result.'<td>'.$row["ref_no"].'</td>'; 
-					$result=$result.'<td>'.$row["voucher_no"].'</td>'; 
-					$result=$result.'<td>'.$row["amount"].'</td>';
-					$result=$result.'<td>'.$row["description"].'</td>'; 
-					$result=$result.'<td style="white-space:nowrap;"><button class="btn btn-sm btn-primary me-1 mt-1" onclick="fnPaymentView(this)" title="View"><span class="material-icons-round" style="font-size:16px;vertical-align:-3px;">visibility</span></button><button class="btn btn-sm btn-danger deleteBtn mt-1" onclick="fnPaymentDelete('.$row["voucher_no"].')" title="Delete"><span class="material-icons-round" style="font-size:16px;vertical-align:-3px;">delete</span></button></td>';
+					$result.='<tr>';
+					//$result.='<td>'.$i.'</td>';
+					$result.='<td>'.date("d-m-Y", strtotime($row["voucher_date"])).'</td>';
+					$result.='<td>'.$row["account_head"].'</td>'; 
+					$result.='<td>'.$row["vendor_name"].'</td>'; 
+					$result.='<td>'.$row["ref_no"].'</td>'; 
+					$result.='<td>'.$row["voucher_no"].'</td>'; 
+					$result.='<td>'.$row["amount"].'</td>';
+					$result.='<td>'.$row["description"].'</td>'; 
+					$result.='<td style="white-space:nowrap;"><button class="btn btn-sm btn-primary me-1 mt-1" onclick="fnPaymentView(this)" title="View"><span class="material-icons-round" style="font-size:16px;vertical-align:-3px;">visibility</span></button><button class="btn btn-sm btn-danger deleteBtn mt-1" onclick="fnPaymentDelete('.$row["voucher_no"].')" title="Delete"><span class="material-icons-round" style="font-size:16px;vertical-align:-3px;">delete</span></button></td>';
 					/*if($row["amount"] >0)
 					{
-						$result=$result.'<td>'.$row["amount"].' Cr</td>'; 
+						$result.='<td>'.$row["amount"].' Cr</td>'; 
 					}
 					else
 					{
-						$result=$result.'<td>'.abs($row["amount"]).' Dr</td>'; 
+						$result.='<td>'.abs($row["amount"]).' Dr</td>'; 
 					} */
-					$result=$result.'</tr>';
+					$result.='</tr>';
 					$total_amount=$total_amount+$row["amount"];
 					$i++;
 				}			
 			}
-			$result=$result.'</tbody>';
-			$result=$result.'<tfoot>';
-			$result=$result.'<tr>';
-			$result=$result.'<th colspan="5" style="text-align:right">Total:</th>';
-			$result=$result.'<th></th>';
-			$result=$result.'<th></th>';
-			$result=$result.'<th></th>';
-			$result=$result.'</tr>';
-			$result=$result.'</tfoot>';
-			$result=$result.'</table>';
+			$result.='</tbody>';
+			$result.='<tfoot>';
+			$result.='<tr>';
+			$result.='<th colspan="5" style="text-align:right">Total:</th>';
+			$result.='<th></th>';
+			$result.='<th></th>';
+			$result.='<th></th>';
+			$result.='</tr>';
+			$result.='</tfoot>';
+			$result.='</table>';
 		} 
 			$result.='</div>';
 	$result.='<div class="col-2 text-bg-light" style="border-left:1px inset #ccc;" >';

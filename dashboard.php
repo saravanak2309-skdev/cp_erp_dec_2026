@@ -1515,7 +1515,8 @@ td[style*="background-color:#01f9c0"] {
     <button class="jc-tab-btn active" id="jc-tab" data-bs-toggle="tab" data-bs-target="#jc_div" type="button" role="tab" aria-controls="jc_div" aria-selected="true">
         <span class="material-icons-round" style="font-size:15px;vertical-align:-3px;">description</span>
         <?php
-            $sql="SELECT count(jobcard_no) as cnt FROM `jobcard_master` where jobcard_date='".date("Y-m-d")."' and job_card_closed=0;";
+            $sql="SELECT count(jobcard_no) as cnt FROM `jobcard_master` where jobcard_date='".date("Y-m-d")."' and job_card_closed=0"
+				.($_user_type=="OPERATOR" ? " and created_by='".mysqli_real_escape_string($connection, $_SESSION['user_name'])."'" : "").";";
             if($qry=mysqli_query($connection,$sql)) {
                 if($row=mysqli_fetch_array($qry)) {
                     $cnt=$row["cnt"];
@@ -1562,10 +1563,10 @@ td[style*="background-color:#01f9c0"] {
                 <div class="cp-filter-field">
                     <label>Date</label>
                     <select id="jc_date_txt">
-                        <option value="<?php echo $today;?>" selected>Today</option>
-                        <option value="<?php echo $yesterday;?>">Yesterday</option>
-                        <option value="<?php echo $before_yesterday;?>">Before Yesterday</option>
-                        <option value="<?php echo $week;?>">Week</option>
+                        <option value="<?php echo "$today~$today";?>" selected>Today</option>
+                        <option value="<?php echo "$yesterday~$yesterday";?>">Yesterday</option>
+                        <option value="<?php echo "$before_yesterday~$before_yesterday";?>">Before Yesterday</option>
+                        <option value="<?php echo "$week~$today";?>">Week</option>
                         <option value="ALL_OPEN_JC">All Open</option>
                     </select>
                 </div>
@@ -1580,7 +1581,7 @@ td[style*="background-color:#01f9c0"] {
                         $sql="select customer_code,customer_name from customer_master order by customer_name;";
                         if($qry=mysqli_query($connection,$sql))
                             while($row=mysqli_fetch_array($qry))
-                                echo '<option value="'.$row["customer_code"].'">'.$row["customer_name"].'</option>';
+                                echo '<option value="'.htmlspecialchars($row["customer_code"], ENT_QUOTES).'">'.htmlspecialchars($row["customer_name"]).'</option>';
                         ?>
                     </select>
                 </div>
@@ -1673,10 +1674,10 @@ td[style*="background-color:#01f9c0"] {
                 <div class="cp-filter-field">
                     <label>Date</label>
                     <select id="sq_date_txt">
-                        <option value="<?php echo $today;?>" selected>Today</option>
-                        <option value="<?php echo $yesterday;?>">Yesterday</option>
-                        <option value="<?php echo $before_yesterday;?>">Before Yesterday</option>
-                        <option value="<?php echo $week;?>">Week</option>
+                        <option value="<?php echo "$today~$today";?>" selected>Today</option>
+                        <option value="<?php echo "$yesterday~$yesterday";?>">Yesterday</option>
+                        <option value="<?php echo "$before_yesterday~$before_yesterday";?>">Before Yesterday</option>
+                        <option value="<?php echo "$week~$today";?>">Week</option>
                     </select>
                 </div>
                 <?php } ?>
@@ -1690,7 +1691,7 @@ td[style*="background-color:#01f9c0"] {
                         $sql="select customer_code,customer_name from customer_master order by customer_name;";
                         if($qry=mysqli_query($connection,$sql))
                             while($row=mysqli_fetch_array($qry))
-                                echo '<option value="'.$row["customer_code"].'">'.$row["customer_name"].'</option>';
+                                echo '<option value="'.htmlspecialchars($row["customer_code"], ENT_QUOTES).'">'.htmlspecialchars($row["customer_name"]).'</option>';
                         ?>
                     </select>
                 </div>
@@ -1782,10 +1783,10 @@ td[style*="background-color:#01f9c0"] {
                 <div class="cp-filter-field">
                     <label>Date</label>
                     <select id="si_date_txt">
-                        <option value="<?php echo $today;?>" selected>Today</option>
-                        <option value="<?php echo $yesterday;?>">Yesterday</option>
-                        <option value="<?php echo $before_yesterday;?>">Before Yesterday</option>
-                        <option value="<?php echo $week;?>">Week</option>
+                        <option value="<?php echo "$today~$today";?>" selected>Today</option>
+                        <option value="<?php echo "$yesterday~$yesterday";?>">Yesterday</option>
+                        <option value="<?php echo "$before_yesterday~$before_yesterday";?>">Before Yesterday</option>
+                        <option value="<?php echo "$week~$today";?>">Week</option>
                     </select>
                 </div>
                 <?php } ?>
@@ -1799,7 +1800,7 @@ td[style*="background-color:#01f9c0"] {
                         $sql="select customer_code,customer_name from customer_master order by customer_name;";
                         if($qry=mysqli_query($connection,$sql))
                             while($row=mysqli_fetch_array($qry))
-                                echo '<option value="'.$row["customer_code"].'">'.$row["customer_name"].'</option>';
+                                echo '<option value="'.htmlspecialchars($row["customer_code"], ENT_QUOTES).'">'.htmlspecialchars($row["customer_name"]).'</option>';
                         ?>
                     </select>
                 </div>
@@ -2544,10 +2545,6 @@ function mini_edit(p_quotation_no_txt)
 		});	
 	$('#SQ_Mini_Edit_modal').modal('show');
 }
-function close_globalView()
-{
-	$("#globalView").hide();
-}
 function select_all_jcs()
 {
 	$(".select_jcs").prop('checked', true);
@@ -2608,12 +2605,12 @@ function sales_invoice_sqs()
 			success: function (response) {
 				if(response == "Failed")
 				{
-					toastr.error("Failed to convert to Invoice!!!");
+					toastr.error("Sales Quote " + sq_nos + " could not be converted to an invoice.");
 					return;
 				}
 				else
 				{
-					toastr.success("Successfully converted to Invoice. "+response);
+					toastr.success("Sales Invoice " + response + " created for Sales Quote " + sq_nos + " (Job Card " + jc_nos + ").");
 					loadSQList();
 				}
 			}
@@ -2727,7 +2724,7 @@ setTimeout(function() {
 	clearInterval(window._jcAutoRefresh);
 	window._jcAutoRefresh = setInterval(function() {
 		// Only poll if there are any "Awaiting Payment" rows visible in the JC list
-		if ($('.select_jcs').length > 0 && $('[title="On hold — will auto-convert to SQ when QR payment is received"]').length > 0) {
+		if ($('.select_jcs').length > 0 && $('.cp-awaiting-qr').length > 0) {
 			fnCheckPendingQRClosures();
 		}
 	}, 30000);
@@ -2917,6 +2914,7 @@ function loadJobCardList()
                     }
                 });
 
+                fnJCQuickSearch($('#jcQuickSearch').val());
                 $('#jobcardTable thead tr:eq(1) th').each(function(i) {
                     $('input', this).on('keyup change', function() {
                         if (table.column(i).search() !== this.value) {
@@ -2960,12 +2958,11 @@ function loadJCSummaryCards() {
     });
 }
 
-function fnJCQuickSearch(val) {
-	var table = $('#jobcardTable').DataTable();
-	if (table) {
-		table.search(val).draw();
-	}
+function fnQuickSearch(tableId, val) {
+	// The list may still be loading; it applies the typed text itself when it arrives.
+	if ($.fn.dataTable.isDataTable(tableId)) $(tableId).DataTable().search(val || '').draw();
 }
+function fnJCQuickSearch(val) { fnQuickSearch('#jobcardTable', val); }
 
 function resetJCFilters() {
 	if ($('#jc_from_dt_txt').length) {
@@ -2974,17 +2971,14 @@ function resetJCFilters() {
 		$('#jc_to_dt_txt').val(today);
 	}
 	$('#customer_code_txt').val('all');
-	$('#user_name_txt').val('all');
+	$('#user_name_txt').prop('selectedIndex', 0);
 	$('#pay_mode_txt').val('all');
 	if ($('#status_txt').length) $('#status_txt').val('0');
 	$('#jcQuickSearch').val('');
 	loadJobCardList();
 }
 
-function fnSQQuickSearch(val) {
-    var table = $('#sqTable').DataTable();
-    if (table) table.search(val).draw();
-}
+function fnSQQuickSearch(val) { fnQuickSearch('#sqTable', val); }
 
 function resetSQFilters() {
     if ($('#sq_from_dt_txt').length) {
@@ -2993,17 +2987,14 @@ function resetSQFilters() {
         $('#sq_to_dt_txt').val(today);
     }
     $('#sq_customer_code_txt').val('all');
-    $('#sq_user_name_txt').val('all');
+    $('#sq_user_name_txt').prop('selectedIndex', 0);
     $('#sq_pay_mode_txt').val('all');
     if ($('#sq_status_txt').length) $('#sq_status_txt').val('0');
     $('#sqQuickSearch').val('');
     loadSQList();
 }
 
-function fnSIQuickSearch(val) {
-    var table = $('#siTable').DataTable();
-    if (table) table.search(val).draw();
-}
+function fnSIQuickSearch(val) { fnQuickSearch('#siTable', val); }
 
 function resetSIFilters() {
     if ($('#si_from_dt_txt').length) {
@@ -3012,7 +3003,7 @@ function resetSIFilters() {
         $('#si_to_dt_txt').val(today);
     }
     $('#si_customer_code_txt').val('all');
-    $('#si_user_name_txt').val('all');
+    $('#si_user_name_txt').prop('selectedIndex', 0);
     $('#si_pay_mode_txt').val('all');
     $('#siQuickSearch').val('');
     loadSIList();
@@ -3045,7 +3036,6 @@ function loadSQList()
 			"status_txt":status_txt
 		},
 	success: function(result){
-		$('#sqQuickSearch').val('');
 		$("#sqDiv").html(result);
 		var table = $('#sqTable').DataTable({
 		destroy: true,
@@ -3058,6 +3048,7 @@ function loadSQList()
         },
         
 		});
+		 fnSQQuickSearch($('#sqQuickSearch').val());
 		 $('#sqTable thead tr:eq(1) th').each(function(i) {
 			$('input', this).on('keyup change', function() {
 			  if (table.column(i).search() !== this.value) {
@@ -3138,11 +3129,12 @@ function loadSIList() {
                     
                 });
 
-                console.log('DataTable Initialized Successfully');
-
-                console.log('Rows Found:',
-                    table.rows().count()
-                );
+                fnSIQuickSearch($('#siQuickSearch').val());
+                $('#siTable thead tr:eq(1) th').each(function(i) {
+                    $('input', this).on('keyup change', function() {
+                        if (table.column(i).search() !== this.value) table.column(i).search(this.value).draw();
+                    });
+                });
 
             } catch(ex) {
 
@@ -3250,7 +3242,7 @@ function fnForceMarkQRPaid(jcno, extId, amount) {
 
 function fnMarkVoid(pJobCardNo)
 {
-	if (confirm("Sure of Marking this JC as VOID!") == true)
+	if (confirm("Mark Job Card " + pJobCardNo + " as VOID?") == true)
 	{
 	$.ajax({
 		type: "POST",
@@ -3258,6 +3250,8 @@ function fnMarkVoid(pJobCardNo)
 		data:{'job_card_no':pJobCardNo},
 		async:false,		
 	success: function (data) {
+		if (data.trim() === 'Success') toastr.success('Job Card ' + pJobCardNo + ' marked as void.');
+		else toastr.error('Job Card ' + pJobCardNo + ' could not be voided. It may already be closed.');
 		loadJobCardList();
 	}
 	});		
@@ -3340,13 +3334,13 @@ function fnMarkCompleteJobCard()
 		success: function (response) {
 			if(response == "Success")
 			{ 
-				toastr.success('Successfully Completed Job Card' );
+				toastr.success('Job Card ' + jobcard_no + ' marked as completed.');
 				$('#jobcardCompletedModal').modal('hide');
 				loadJobCardList();
 			}
 			else
 			{
-				toastr.error("Failed to Complete job card!!!");
+				toastr.error("Job Card " + jobcard_no + " could not be marked as completed.");
 			}
 			$('#completedJCBtn').prop('disabled',false);
 		}

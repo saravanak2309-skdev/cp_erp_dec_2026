@@ -1,5 +1,7 @@
 <?php
 $result=""; 
+session_start();
+require __DIR__ . '/require_login.php';
 error_reporting(0); 
 include_once '../connect_db.php'; 
 include 'SimpleXLSX.php';

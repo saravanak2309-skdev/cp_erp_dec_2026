@@ -31,7 +31,7 @@ if ($method === 'GET' && ($_GET['view'] ?? '') === 'form') {
 <section class="card shadow-sm border-0 m-3" style="max-width:620px">
     <form id="manualQrSettings" class="card-body p-4">
         <h4>Manual QR Settings</h4>
-        <p class="text-secondary">When the bank cannot generate a QR code, staff can use the static QR PDF on Job Card and Job Card Closing. Staff must verify these payments manually.</p>
+        <p class="text-secondary">When the bank cannot generate a QR code, staff can use the shop's fixed QR on Job Card, Job Card Closing and Advance Payment. It is marked <b>MANUAL QR</b>; staff check the bank app and click <b>Mark as Paid</b>.</p>
         <input type="hidden" name="token" value="<?= $token ?>">
         <fieldset disabled>
             <legend class="fs-6 fw-bold">Static QR fallback for all users</legend>

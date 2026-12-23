@@ -1,25 +1,15 @@
 <?php
 error_reporting(0);
-session_start();
+if (!isset($_SESSION)) { // opened directly; dashboard.php includes this file with its session already read
+	session_start();
+	require __DIR__ . '/require_login.php';
+}
 include_once '../connect_db.php';
 $result="";
-function get_sum($sql1)
-{
-	global $connection;
-	$ans=0;
-	if($qry=mysqli_query($connection,$sql1))
-	{
-		if($row=mysqli_fetch_array($qry))
-		{
-			$ans=$row[0];
-		}
-	}
-	return $ans;
-}
+require_once __DIR__ . '/stock_lib.php';
 
 $dt=date("Y-m-d");
-	$sql="select material_code,material_name,stock_in_hand from material_master;";
-	if($query=mysqli_query($connection,$sql))
+	$stock_rows = cp_material_stock($connection);
 	{
 		$result.='<table class="low-stock-table">';
 			$result.='<thead><tr>';
@@ -28,18 +18,10 @@ $dt=date("Y-m-d");
 			$result.='</tr></thead>';
 			$result.='<tbody>';
 			$i=1;
-		if(mysqli_num_rows($query)>0)
+		if($stock_rows)
 		{
-			 while($row=mysqli_fetch_array($query)) {
-					$sql1="select sum(usage_count) as usage_sum from job_card_wise_material_usage where material_code='".$row["material_code"]."';";
-					$usage_sum = get_sum($sql1);
-					$sql1="select sum(qty) as purchase_sum from purchase_details where material_code='".$row["material_code"]."';";
-					$purchase_sum = get_sum($sql1);
-					$sql1="select sum(spillage_count) as spill_sum from job_card_wise_material_spillage where material_code='".$row["material_code"]."';";
-					$spill_sum = get_sum($sql1);
-					$sql1="select sum(qty) as wastage_sum from wastage_master where material_code='".$row["material_code"]."';";
-					$wastage_sum = get_sum($sql1);
-					$current_stock= $row["stock_in_hand"]-$usage_sum+$purchase_sum-$spill_sum-$wastage_sum;
+			 foreach($stock_rows as $row) {
+					$current_stock = $row["current_stock"];
 					if($current_stock<250)
 					{
 					if($current_stock <= 0) {

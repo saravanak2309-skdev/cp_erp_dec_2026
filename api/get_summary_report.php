@@ -1,7 +1,8 @@
 <?php
 session_start();
-session_write_close(); // Release the session before running the query.
+require __DIR__ . '/require_login.php';
 include_once '../connect_db.php';
+require_once __DIR__ . '/doc_links.php';
 $result=""; 
 if(isset($_POST['from']))
 {
@@ -54,7 +55,9 @@ if(isset($_POST['from']))
 	{
 		if(mysqli_num_rows($summary_query)>0)
 		{
-			while($summary_row=mysqli_fetch_array($summary_query))
+			$summary_rows = mysqli_fetch_all($summary_query, MYSQLI_ASSOC);
+			$sq_map = cp_quotes_by_jobcard($connection, array_column($summary_rows, 'jobcard_no'));
+			foreach($summary_rows as $summary_row)
 			{
 				if(!$summary_row["void_job_card"]){
 					$adv_cash = floatval($summary_row["advance_cash"]);
@@ -66,12 +69,7 @@ if(isset($_POST['from']))
 					} else if ($adv_cash > 0 || $adv_sb > 0) {
 						// Closed JC: check linked SQ to see if it is a real partial advance
 						$jc_no_s = intval($summary_row["jobcard_no"]);
-						$sq_link = mysqli_query($connection,
-							"SELECT approximate_amount, discount, balance_cash, balance_gpay
-							 FROM sales_quotation_master
-							 WHERE FIND_IN_SET($jc_no_s, REPLACE(jobcard_nos,' ','')) > 0
-							 LIMIT 1");
-						if ($sq_link && $sq_lr = mysqli_fetch_assoc($sq_link)) {
+						if ($sq_lr = $sq_map[$jc_no_s] ?? null) {
 							$net_p   = floatval($sq_lr['approximate_amount']) - floatval($sq_lr['discount']);
 							$bal_col = floatval($sq_lr['balance_cash']) + floatval($sq_lr['balance_gpay']);
 							$cr_amt  = ($summary_row['customer_type'] == 'Credit') ? $net_p : 0;
@@ -173,7 +171,13 @@ if(isset($_POST['from']))
 	           WHERE quotation_dt_tm BETWEEN '".$from." 00:00:00' AND '".$to." 23:59:59'
 	           ORDER BY quotation_dt_tm ASC";
 	if($sq_qry = mysqli_query($connection, $sq_sql)) {
-		while($row = mysqli_fetch_assoc($sq_qry)) {
+		$sq_rows = mysqli_fetch_all($sq_qry, MYSQLI_ASSOC);
+		$jc_types = [];
+		if ($sq_jcs = implode(',', cp_int_list(implode(',', array_column($sq_rows, 'jobcard_nos'))))) {
+			$jc_type_qry = mysqli_query($connection, "SELECT jobcard_no, customer_type FROM jobcard_master WHERE jobcard_no IN ($sq_jcs)");
+			while ($jc_type_qry && $t = mysqli_fetch_assoc($jc_type_qry)) $jc_types[$t['jobcard_no']] = $t['customer_type'];
+		}
+		foreach ($sq_rows as $row) {
 			$bal_cash = floatval($row['balance_cash']);
 			$bal_gpay = floatval($row['balance_gpay']);
 			$disc     = floatval($row['discount']);
@@ -186,12 +190,8 @@ if(isset($_POST['from']))
 
 			// Customer type for credit calculation
 			$customer_type = '';
-			$safe_jcnos = preg_replace('/[^0-9,]/', '', $row['jobcard_nos']);
-			if ($safe_jcnos) {
-				$jc_info_qry = mysqli_query($connection,
-					"SELECT customer_type FROM jobcard_master WHERE jobcard_no IN ($safe_jcnos) LIMIT 1");
-				if ($jc_info_qry && $jc_info_row = mysqli_fetch_assoc($jc_info_qry))
-					$customer_type = $jc_info_row['customer_type'];
+			foreach (cp_int_list($row['jobcard_nos']) as $jc_no_s) {
+				if (isset($jc_types[$jc_no_s])) { $customer_type = $jc_types[$jc_no_s]; break; }
 			}
 			if ($customer_type == 'Credit') $Sales_Credit += $approx - $disc;
 		}

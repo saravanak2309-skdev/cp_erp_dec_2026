@@ -1,6 +1,6 @@
 <?php
 session_start();
-session_write_close(); // Release the session before running the query.
+require __DIR__ . '/require_login.php';
 include_once '../connect_db.php';
 $result=""; 
 $dt=date("Y-m-d");
@@ -10,17 +10,17 @@ $dt=date("Y-m-d");
 	if($query=mysqli_query($connection,$sql))
 	{
 		$result.='<table class="table table-bordered table-hover table-condensed table-striped " id="resultDetailTable">';
-			$result=$result.'<thead class="table-dark">';
-			$result=$result.'<tr> ';	
+			$result.='<thead class="table-dark">';
+			$result.='<tr> ';	
 			
-			$result=$result.'<th>Date</th>';
-			$result=$result.'<th>Machine</th>';
-			$result=$result.'<th>Counter</th>';
-			$result=$result.'<th>Software</th>';
-			$result=$result.'<th>Difference</th>';
-			$result=$result.'</tr>';
-			$result=$result.'</thead>';
-			$result=$result.'<tbody>';
+			$result.='<th>Date</th>';
+			$result.='<th>Machine</th>';
+			$result.='<th>Counter</th>';
+			$result.='<th>Software</th>';
+			$result.='<th>Difference</th>';
+			$result.='</tr>';
+			$result.='</thead>';
+			$result.='<tbody>';
 			$i=1;
 			$tot_counter=0;
 		if(mysqli_num_rows($query)>0)
@@ -32,26 +32,26 @@ $dt=date("Y-m-d");
 					if($prev_dt!=$row["dt"])
 					{
 						if($prev_dt!="")
-						$result=$result.'<tr><td colspan="5"><center>-::-</center></td></tr>';
+						$result.='<tr><td colspan="5"><center>-::-</center></td></tr>';
 						$prev_dt=$row["dt"];
 						
 					}
-					$result=$result.'<tr>';
+					$result.='<tr>';
 
-					$result=$result.'<td>'.date("d-m-Y",strtotime($row["dt"])).'</td>';
-					$result=$result.'<td>'.$row["machine_code"].'</td>';
-					$result=$result.'<td>'.$row["machine_counter_reading"].'</td>';	
-					$result=$result.'<td>'.$row["software_counter_reading"].'</td>';	
-					$result=$result.'<td>'.$row["difference_in_reading"].'</td>'; 
-					$result=$result.'</tr>';
+					$result.='<td>'.date("d-m-Y",strtotime($row["dt"])).'</td>';
+					$result.='<td>'.$row["machine_code"].'</td>';
+					$result.='<td>'.$row["machine_counter_reading"].'</td>';	
+					$result.='<td>'.$row["software_counter_reading"].'</td>';	
+					$result.='<td>'.$row["difference_in_reading"].'</td>'; 
+					$result.='</tr>';
 					$i++;
 					$tot_counter=$tot_counter+$row["machine_counter_reading"] ;
 			  }
 			
 		}
 		 
-		$result=$result.'</tbody>';
-		$result=$result.'</table>';
+		$result.='</tbody>';
+		$result.='</table>';
 	} 
  $result.='</div>';
 	$result.='<div class="col-2 text-bg-light" style="border-left:1px inset #ccc;" >';

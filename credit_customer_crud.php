@@ -169,7 +169,7 @@ $(document).ready(function () {
   $('#customerDiv').on('click', '.editBtn', function () {
     const row = $(this).closest('tr');
 	 
-    var code = row.data('id');//$('#cust-code').val(row.data('id'));
+    var code = row.attr('data-id');
     /*$('#cust-code').val(row.data('id'));
     $('#cust-name').val(row.find('td:eq(1)').text());
     $('#cust-addr').val(row.find('td:eq(2)').text());
@@ -179,14 +179,14 @@ $(document).ready(function () {
     $('#cust-phone').val(row.find('td:eq(6)').text());*/
 	 
 	$('#actionId').val('update');
-	$.get('api/crud_customer_api.php?action=editrow&code='+code, function (data) {
-      let rows = ''; 
+	$.get('api/crud_customer_api.php?action=editrow&code='+encodeURIComponent(code), function (data) {
+	  if (!data.length) { toastr.error('Customer ' + code + ' was not found.'); return; }
 	  for(var i=0;i<data.length;i++)
 	  {
 			$('#cust-code').val(data[i].customer_code);
 			var cust_type = data[i].customer_type;
-			if(cust_type.includes("CREDITCUSTOMER")) $('#credit_cust').attr("checked",true); else $('#credit_cust').attr("checked",false);
-			if(cust_type.includes("VENDOR")) $('#vendor_cust').attr("checked",true); else $('#vendor_cust').attr("checked",false);
+			$('#credit_cust').prop("checked", cust_type.includes("CREDITCUSTOMER"));
+			$('#vendor_cust').prop("checked", cust_type.includes("VENDOR"));
 /*			var tmp=cust_type.split(':');
 			if(tmp.length==1)
 			{
@@ -234,15 +234,16 @@ $(document).ready(function () {
 			$('#cust-code').attr("disabled",true);
 			$('#cust-name').attr("disabled",true);
 	  }
-	});
-    $('#customerModalLabel').text('Edit Customer');
-    $('#customerModal').modal('show');
+	  $('#customerModalLabel').text('Edit Customer');
+	  $('#customerModal').modal('show');
+	}).fail(function () { toastr.error('Could not load the customer. Please try again.'); });
   });
 
   $('#customerDiv').on('click', '.deleteBtn', function () {
     if (!confirm('Delete this customer?')) return;
-    const id = $(this).closest('tr').data('id');
-    $.get(`api/crud_customer_api.php?action=delete&code=${id}`, function () {
+    const id = $(this).closest('tr').attr('data-id');
+    $.get('api/crud_customer_api.php?action=delete&code=' + encodeURIComponent(id), function (result) {
+      if (result.status !== 'ok') toastr.error(result.status);
       loadCustomers();
     });
   });
@@ -264,13 +265,13 @@ $(document).ready(function () {
 	  {
 
 		  
-		rows += ' <tr data-id="'+data[i].customer_code+'">';  
-        rows += '     <td>'+ data[i].customer_code +'</td>'; 
-        rows += '     <td>'+data[i].customer_name +'</td>'; 
+		rows += ' <tr data-id="'+cpEsc(data[i].customer_code)+'">';  
+        rows += '     <td>'+ cpEsc(data[i].customer_code) +'</td>'; 
+        rows += '     <td>'+cpEsc(data[i].customer_name) +'</td>'; 
 		//console.log(data[i].customer_type); 
 			rows += '     <td>'+data[i].customer_type.replace('R:', 'R<br>').replace(':','') +'</td>'; 
 	 
-        rows += '     <td style="font-size:11px;">'+data[i].customer_addr1+ '<br>'+data[i].customer_addr2 +data[i].customer_city + '<br>'+data[i].customer_state +'<br><b>GST:</b>'+data[i].gst_no+'<b>  Mobile : </b>'+data[i].mobile_no+'</td>'; 
+        rows += '     <td style="font-size:11px;">'+cpEsc(data[i].customer_addr1)+ '<br>'+cpEsc(data[i].customer_addr2) +cpEsc(data[i].customer_city) + '<br>'+cpEsc(data[i].customer_state) +'<br><b>GST:</b>'+cpEsc(data[i].gst_no)+'<b>  Mobile : </b>'+cpEsc(data[i].mobile_no)+'</td>'; 
         rows += '     <td>'; 
         rows += '       <button class="btn btn-sm btn-warning editBtn mt-1">Edit</button>'; 
         rows += '       <button class="btn btn-sm btn-danger deleteBtn mt-1">Delete</button>'; 
@@ -348,12 +349,12 @@ function fnSearch(){
 	  {
 
 		  
-		rows += ' <tr data-id="'+data[i].customer_code+'">';  
-        rows += '     <td>'+ data[i].customer_code +'</td>'; 
-        rows += '     <td>'+data[i].customer_name +'</td>'; 
+		rows += ' <tr data-id="'+cpEsc(data[i].customer_code)+'">';  
+        rows += '     <td>'+ cpEsc(data[i].customer_code) +'</td>'; 
+        rows += '     <td>'+cpEsc(data[i].customer_name) +'</td>'; 
 		//console.log(data[i].customer_type);
 		rows += '     <td>'+data[i].customer_type.replace('R:', 'R<br>').replace(':','') +'</td>'; 
-        rows += '     <td style="font-size:11px;">'+data[i].customer_addr1+ '<br>'+data[i].customer_addr2 +data[i].customer_city + '<br>'+data[i].customer_state +'<br><b>GST:</b>'+data[i].gst_no+'<b>  Mobile : </b>'+data[i].mobile_no+'</td>'; 
+        rows += '     <td style="font-size:11px;">'+cpEsc(data[i].customer_addr1)+ '<br>'+cpEsc(data[i].customer_addr2) +cpEsc(data[i].customer_city) + '<br>'+cpEsc(data[i].customer_state) +'<br><b>GST:</b>'+cpEsc(data[i].gst_no)+'<b>  Mobile : </b>'+cpEsc(data[i].mobile_no)+'</td>'; 
         rows += '     <td>'; 
         rows += '       <button class="btn btn-sm btn-warning editBtn mt-1">Edit</button>'; 
         rows += '       <button class="btn btn-sm btn-danger deleteBtn mt-1">Delete</button>'; 

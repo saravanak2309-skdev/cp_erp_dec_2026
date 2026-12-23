@@ -1,5 +1,6 @@
 <?php
 session_start();
+require __DIR__ . '/require_login.php';
 include_once "../connect_db.php";
 $jcnos=$_POST["jcnos"];
 $jcAry=explode(",",$jcnos);
@@ -82,11 +83,14 @@ $safe_jcnos_list = implode(',', array_map('intval', $jcAry));
 
 // ── Check if ANY JC has an advance online payment already confirmed ────────
 $advance_gpay_paid = false;
+$advance_qr_kind = '';
 $pay_chk = mysqli_query($connection,
-    "SELECT 1 FROM canara_transactions
-      WHERE jobcard_no IN ($safe_jcnos_list) AND status = 'SUCCESS' LIMIT 1");
-if ($pay_chk && mysqli_num_rows($pay_chk) > 0) {
+    "SELECT ext_transaction_id FROM canara_transactions
+      WHERE jobcard_no IN ('" . str_replace(',', "','", $safe_jcnos_list) . "') AND status = 'SUCCESS'
+        AND (payment_source IS NULL OR payment_source <> 'SQ') ORDER BY id DESC LIMIT 1");
+if ($pay_chk && $pay_row = mysqli_fetch_assoc($pay_chk)) {
     $advance_gpay_paid = true;
+    $advance_qr_kind = strpos($pay_row['ext_transaction_id'], 'MANUAL') === 0 ? 'MANUAL' : 'BANK';
 }
 
 $jcno = $jcAry[0]; // first JC — used for customer info lookup below
@@ -131,6 +135,7 @@ if($mas_qry=mysqli_query($connection,$mas_sql))
 		$ans+=["job_card_quotation_no"=>$actual_job_card_quotation_no];
 		$ans+=["total_item_discount"=>round($total_item_discount,2)];
 		$ans+=["advance_gpay_paid"=>$advance_gpay_paid];
+		$ans+=["advance_qr_kind"=>$advance_qr_kind];
 		$ans+=["is_qr_pending"=>$is_qr_pending];
 		$ans+=["pending_ext_txn_id"=>$pending_ext_txn_id];
 	}

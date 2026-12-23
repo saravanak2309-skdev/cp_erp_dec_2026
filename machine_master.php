@@ -137,10 +137,10 @@ $('.datepicker').datepicker();
   $('#machineDiv').on('click', '.editBtn', function () {
     const row = $(this).closest('tr');
 	 
-    var code = row.data('id'); 
+    var code = row.attr('data-id'); 
 	 
 	$('#actionId').val('update');
-	$.get('api/crud_machine_api.php?action=editrow&code='+code, function (data) {
+	$.get('api/crud_machine_api.php?action=editrow&code='+encodeURIComponent(code), function (data) {
       let rows = ''; 
 	  for(var i=0;i<data.length;i++)
 	  { 
@@ -159,7 +159,7 @@ $('.datepicker').datepicker();
 
   $('#machineDiv').on('click', '.deleteBtn', function () {
     if (!confirm('Deactivate this machine? It will be unavailable for new job card work. Existing records and usage history will be retained.')) return;
-    const id = $(this).closest('tr').data('id');
+    const id = $(this).closest('tr').attr('data-id');
     $.get(`api/crud_machine_api.php?action=delete&machine_code=${encodeURIComponent(id)}`, function (result) {
       if (result.status !== 'ok') { alert('Unable to deactivate machine.'); return; }
       loadMachines();
@@ -181,10 +181,10 @@ $('.datepicker').datepicker();
 		
 	  for(var i=0;i<data.length;i++)
 	  { 
-		rows += ' <tr data-id="'+data[i].machine_code+'">';  
-        rows += '     <td>'+ data[i].machine_code +'</td>'; 
-        rows += '     <td>'+ data[i].machine_name +'</td>'; 
-        rows += '     <td>'+data[i].machine_desc +'</td>'; 
+		rows += ' <tr data-id="'+cpEsc(data[i].machine_code)+'">';  
+        rows += '     <td>'+ cpEsc(data[i].machine_code) +'</td>'; 
+        rows += '     <td>'+ cpEsc(data[i].machine_name) +'</td>'; 
+        rows += '     <td>'+cpEsc(data[i].machine_desc) +'</td>'; 
         rows += '     <td>'+data[i].counter_reading +'</td>'; 
         rows += '     <td>'+data[i].counter_on_dt +'</td>';  
         rows += '     <td>'; 

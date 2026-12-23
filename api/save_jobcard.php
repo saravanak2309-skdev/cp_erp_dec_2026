@@ -1,5 +1,6 @@
 <?php
 session_start();
+require __DIR__ . '/require_login.php';
 include_once '../connect_db.php';
 function esc($val)
 {
@@ -43,7 +44,7 @@ if ($linked_advance_id > 0) {
 $dt = date("Y-m-d H:i:s");
 $just_date = date("Y-m-d");
 $customer_type_txt=$_POST["customer_type_txt"];
-$credit_customer_code_txt=trim($_POST["credit_customer_code_txt"] ?? "");
+$credit_customer_code_txt=esc($_POST["credit_customer_code_txt"] ?? "");
 $valid=1;
 if($customer_type_txt=="Credit" && $credit_customer_code_txt==="") $valid=0;
 
@@ -66,7 +67,7 @@ if($valid)
 	$advance_gpay_txt = (float)$_POST["advance_gpay_txt"];
 	$remarks_txt = esc($_POST["remarks_txt"]);
 	$delivery_txt = esc($_POST["delivery_txt"]);
-	$actual_user = $_SESSION['user_name'];
+	$actual_user = esc($_SESSION['user_name']);
 
 	// Customer detail fields — always assign, safe default to empty string
 	$customer_name_txt       = esc($_POST["customer_name_txt"] ?? "");
@@ -90,7 +91,7 @@ if($valid)
 				if($row=mysqli_fetch_array($qry))
 				{
 					$dt = date("Y-m-d H:i:s",strtotime($row["created_dt_tm"]));
-					$actual_user=$row["created_by"];
+					$actual_user=esc($row["created_by"]);
 					$actual_job_card_closed=$row['job_card_closed'];
 					$actual_job_closed_dt_tm=$row['job_closed_dt_tm'];
 					$actual_job_card_quotation_no=$row['job_card_quotation_no'];
@@ -240,7 +241,7 @@ if($valid)
 			$sql = "INSERT INTO jobcard_details(jobcard_id,jobcard_no, job_type, job_detail_xml, product_code, machine_code, machine_detail, job_in_detail, 1st_copy_nos, addl_copy_nos,piece_rate_1,piece_rate_2, is_front_and_back, ups_count, sheet_count, total_qty, value_amount,value_discountable,piece_rate_discounted_1,piece_rate_discounted_2) VALUES (";
 			$total_qty_txt=(int)$job_details_array[$i]['total_qty_txt'];
 			if($job_details_array[$i]['is_front_and_back_txt']==1) $total_qty_txt/=2;
-			$sql.="'".$jobcard_id_txt ."','".$jobcard_no_txt ."','".$job_details_array[$i]['job_type']."','".serialize($job_details_array[$i])."','".$job_details_array[$i]['product_code_txt']."','".$job_details_array[$i]['machine_code_txt']."','','','".$job_details_array[$i]['first_copy_nos_txt']."','".$job_details_array[$i]['addl_copy_nos_txt']."','".$job_details_array[$i]['first_copy_rate_txt']."','".$job_details_array[$i]['addl_copy_rate_txt']."','".$job_details_array[$i]['is_front_and_back_txt']."','".$job_details_array[$i]['noOfUps']."','".$total_qty_txt."','".$job_details_array[$i]['total_qty_txt']."','".$job_details_array[$i]['value']."','".$job_details_array[$i]['value_discountable']."','".$job_details_array[$i]['first_copy_rate_discounted_txt']."','".$job_details_array[$i]['addl_copy_rate_discounted_txt']."')";
+			$sql.="'".$jobcard_id_txt ."','".$jobcard_no_txt ."','".esc($job_details_array[$i]['job_type'])."','".esc(serialize($job_details_array[$i]))."','".esc($job_details_array[$i]['product_code_txt'])."','".esc($job_details_array[$i]['machine_code_txt'])."','','','".esc($job_details_array[$i]['first_copy_nos_txt'])."','".esc($job_details_array[$i]['addl_copy_nos_txt'])."','".esc($job_details_array[$i]['first_copy_rate_txt'])."','".esc($job_details_array[$i]['addl_copy_rate_txt'])."','".esc($job_details_array[$i]['is_front_and_back_txt'])."','".esc($job_details_array[$i]['noOfUps'])."','".$total_qty_txt."','".esc($job_details_array[$i]['total_qty_txt'])."','".esc($job_details_array[$i]['value'])."','".esc($job_details_array[$i]['value_discountable'])."','".esc($job_details_array[$i]['first_copy_rate_discounted_txt'])."','".esc($job_details_array[$i]['addl_copy_rate_discounted_txt'])."')";
 
 			mysqli_query($connection,$sql);
 
@@ -279,7 +280,7 @@ if($valid)
 				}
 			}
 
-			$sql.="'".$jobcard_no_txt ."','".$material_id."','".$job_details_array[$i]['machine_code_txt']."','".$just_date."','".$total_qty_txt."');";
+			$sql.="'".$jobcard_no_txt ."','".esc($material_id)."','".esc($job_details_array[$i]['machine_code_txt'])."','".$just_date."','".$total_qty_txt."');";
 			if($material_id!="")
 			{
 				mysqli_query($connection,$sql);
@@ -289,7 +290,7 @@ if($valid)
 			if($job_details_array[$i]['machine_code_txt']!="")
 			{
 			$sql="INSERT INTO `job_card_wise_machine_usage`( `jobcard_no`, `machine_code`,material_code, `jobcard_date`, `usage_count`) VALUES (";
-			$sql.="'".$jobcard_no_txt ."','".$job_details_array[$i]['machine_code_txt']."','".$job_details_array[$i]['product_code_txt']."','".$just_date."','".$machine_usage_count."');";
+			$sql.="'".$jobcard_no_txt ."','".esc($job_details_array[$i]['machine_code_txt'])."','".esc($job_details_array[$i]['product_code_txt'])."','".$just_date."','".$machine_usage_count."');";
 			mysqli_query($connection,$sql);
 			}
 		}

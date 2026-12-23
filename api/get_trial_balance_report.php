@@ -1,6 +1,6 @@
 <?php
 session_start();
-session_write_close(); // Release the session before running the query.
+require __DIR__ . '/require_login.php';
 include_once '../connect_db.php';
 $result=""; 
 if(isset($_GET['from']))
@@ -18,40 +18,40 @@ if(isset($_GET['from']))
 	if($query=mysqli_query($connection,$sql))
 	{
 		$result.='<table class="table table-bordered table-hover table-condensed table-striped " id="resultDetailTable">';
-			$result=$result.'<thead class="table-dark">';
-			$result=$result.'<tr> ';
-			$result=$result.'<th>SNo</th>';
-			//$result=$result.'<th>Date</th>';
-			$result=$result.'<th>AC Name</th>';
-			$result=$result.'<th>AMOUNT</th>'; 
-			$result=$result.'</tr>';
-			$result=$result.'</thead>';
-			$result=$result.'<tbody>';
+			$result.='<thead class="table-dark">';
+			$result.='<tr> ';
+			$result.='<th>SNo</th>';
+			//$result.='<th>Date</th>';
+			$result.='<th>AC Name</th>';
+			$result.='<th>AMOUNT</th>'; 
+			$result.='</tr>';
+			$result.='</thead>';
+			$result.='<tbody>';
 			$i=1;
 		if(mysqli_num_rows($query)>0)
 		{ 
 			 while($row=mysqli_fetch_array($query)) {
-					$result=$result.'<tr>';
-					$result=$result.'<td>'.$i.'</td>';
-					//$result=$result.'<td>'.date("d-m-Y", strtotime($row["dt"])).'</td>';
-					$result=$result.'<td>'.$row["acname"].'</td>'; 
+					$result.='<tr>';
+					$result.='<td>'.$i.'</td>';
+					//$result.='<td>'.date("d-m-Y", strtotime($row["dt"])).'</td>';
+					$result.='<td>'.$row["acname"].'</td>'; 
 					if($row["amount"] >0)
 					{
-						$result=$result.'<td align="right">'.$row["amount"].' Cr</td>'; 
+						$result.='<td align="right">'.$row["amount"].' Cr</td>'; 
 					}
 					else
 					{
-						$result=$result.'<td align="right">'.abs($row["amount"]).' Dr</td>'; 
+						$result.='<td align="right">'.abs($row["amount"]).' Dr</td>'; 
 					} 
-					$result=$result.'</tr>';
+					$result.='</tr>';
 					$total_amount=$total_amount+$row["amount"];
 					$i++;
 			  }
 		}
 
-		$result=$result.'</tbody>';
-		$result=$result.'<tfoot><tr style="background:#1e293b;color:#fff;font-weight:700;"><td></td><td align="center">T O T A L</td><td align="right">'.ind_money(abs($total_amount),2).($total_amount>0?" Cr":" Dr").'</td></tr></tfoot>';
-		$result=$result.'</table>';
+		$result.='</tbody>';
+		$result.='<tfoot><tr style="background:#1e293b;color:#fff;font-weight:700;"><td></td><td align="center">T O T A L</td><td align="right">'.ind_money(abs($total_amount),2).($total_amount>0?" Cr":" Dr").'</td></tr></tfoot>';
+		$result.='</table>';
 	} 
 		//$result.="<center><h3>Total Outstanding ".ind_money(abs($total_amount),2).($total_amount>0?" Cr":" Dr")."</h3></center>";
 		$result.='</div>';

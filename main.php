@@ -534,6 +534,20 @@ $(document).on('click', '#jcDirtyLeaveBtn', function() {
     if (fn) setTimeout(fn, 150); // run after modal animation completes
 });
 
+// Lives here, not in dashboard.php: every report opens job cards in this window too.
+function close_globalView()
+{
+	$("#globalView").hide();
+	$("#globalViewContentDiv").empty(); // also stops that job card's payment polling
+	if (window.cpRefreshNow) cpRefreshNow();
+}
+// Job cards are opened from reports too, where the dashboard lists do not exist.
+function fnRefreshDashboardLists()
+{
+	if ($('#jobcardDiv').length && window.loadJobCardList) loadJobCardList();
+	if ($('#sqDiv').length && window.loadSQList) loadSQList();
+	if ($('#siDiv').length && window.loadSIList) loadSIList();
+}
 function editJobCard(job_card_nos,sino="")
 {
 	$("#globalViewContentDiv").load("job_card.php",function(){
@@ -612,6 +626,50 @@ function requestManualQr(isCurrent, render, unavailable) {
     }).fail(function () {
         if (isCurrent()) unavailable('Could not check Manual QR Settings. Please retry.');
     });
+}
+
+/** Text made safe to place in HTML, inside or outside an attribute. */
+function cpEsc(text) {
+    return String(text == null ? '' : text).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; });
+}
+
+/** Which QR is on screen: BANK (made for this amount) or MANUAL (the shop's fixed QR). */
+function cpQrBadge(kind) {
+    return !kind ? '' : '<span style="display:inline-block;background:' + (kind === 'MANUAL' ? '#d97706' : '#0d6efd') +
+        ';color:#fff;border-radius:4px;padding:2px 8px;font-size:11px;font-weight:700;">' + kind + ' QR</span>';
+}
+
+/** The shop's fixed QR. Clicks go to whatever holds it, so a small one can still be enlarged. */
+function cpManualQrView(width, height) {
+    var pdf = 'img/qrcode.pdf';
+    return $('<div>').append(
+        $('<object>', { data: pdf + '#toolbar=0&navpanes=0&view=Fit', type: 'application/pdf',
+            'aria-label': 'Manual UPI payment QR', width: width, height: height,
+            style: 'display:block;margin:auto;max-width:100%;background:#fff;pointer-events:none;' }),
+        $('<a>', { href: pdf, target: '_blank', rel: 'noopener', text: 'Open QR' })
+            .on('click', function (event) { event.stopPropagation(); }));
+}
+
+/**
+ * Staff confirm a QR payment themselves: the bank is slow to report it, or it came by the manual QR.
+ * o: { extId, jobcard, amount, source: 'JC'|'SQ'|'', customer, button, done(result) }
+ */
+function cpMarkQrPaid(o) {
+    var amount = parseFloat(o.amount) || 0;
+    var reference = window.prompt('Mark ₹' + amount.toFixed(2) + ' as received' + (o.jobcard ? ' for Job Card ' + o.jobcard : '') +
+        '?\n\nCheck the money in the bank app first. This is recorded in your name.\n\nUPI reference no. (optional):', '');
+    if (reference === null) return;
+    var button = $(o.button).prop('disabled', true);
+    $.ajax({
+        url: 'api/force_mark_qr_paid.php', type: 'POST', dataType: 'json', timeout: 30000,
+        data: { ext_transaction_id: o.extId || '', manual: o.extId ? 0 : 1, jobcard_no: o.jobcard || '',
+                amount: amount.toFixed(2), payment_source: o.source || '', customer_name: o.customer || '', reference: reference }
+    }).done(function (result) {
+        if (result && result.status === 'success') o.done(result);
+        else toastr.error((result && result.message) || 'Could not mark the payment.');
+    }).fail(function (xhr) {
+        toastr.error(xhr.responseText && xhr.status === 401 ? xhr.responseText : 'Could not mark the payment. Please try again.');
+    }).always(function () { button.prop('disabled', false); });
 }
 
 var _ssrTitles = {

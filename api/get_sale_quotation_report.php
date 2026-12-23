@@ -1,7 +1,8 @@
 <?php
 session_start();
-session_write_close(); // Release the session before running the query.
+require __DIR__ . '/require_login.php';
 include_once '../connect_db.php';
+require_once __DIR__ . '/doc_links.php';
 $result=""; 
 if(isset($_POST['from']))
 {
@@ -78,29 +79,43 @@ if(isset($_POST['from']))
 			$i=1;
 		if(mysqli_num_rows($query)>0)
 		{ 
-			 while($row=mysqli_fetch_array($query)) {
+			$sq_rows = mysqli_fetch_all($query, MYSQLI_ASSOC);
+			$invoice_map = cp_invoices_by_quote($connection, array_column($sq_rows, 'quotation_no'));
+			$jobs_map = [];
+			$types_map = [];
+			if ($all_jcnos = implode(',', cp_int_list(implode(',', array_column($sq_rows, 'jobcard_nos'))))) {
+				$jobs = mysqli_query($connection, "SELECT jobcard_no, customer_type, customer_code, customer_name, customer_mobile_no, advance_cash, advance_gpay
+				                                   FROM jobcard_master WHERE jobcard_no IN ($all_jcnos)");
+				while ($jobs && ($job = mysqli_fetch_assoc($jobs))) $jobs_map[$job['jobcard_no']] = $job;
+				$td_qry = mysqli_query($connection, "SELECT jobcard_no, UPPER(COALESCE(NULLIF(job_type,''),'OTHER')) AS jt,
+				                                            SUM(COALESCE(item_discount,0)) AS disc_sum,
+				                                            SUM(COALESCE(value_amount,0)) AS value_sum,
+				                                            COUNT(*) AS item_count
+				                                     FROM jobcard_details WHERE jobcard_no IN ($all_jcnos) GROUP BY jobcard_no, jt");
+				while ($td_qry && ($td_row = mysqli_fetch_assoc($td_qry))) $types_map[$td_row['jobcard_no']][] = $td_row;
+			}
+			 foreach($sq_rows as $row) {
 					$td_str="<td>";
 					$highlightCSS="";
 					
 					
 					$customer_name = $customer_code = $customer_mobile_no = $customer_type = "";
-                    $jcIds = array_filter(array_map('intval', explode(',', $row['jobcard_nos'])));
-                    $safe_jcnos = implode(',', $jcIds);
+                    $jcIds = cp_int_list($row['jobcard_nos']);
+                    sort($jcIds);
                     $modes = [];
                     if ($row['balance_gpay'] > 0) $modes['online'] = true;
                     if ($row['balance_cash'] > 0) $modes['cash'] = true;
-                    if ($safe_jcnos !== '') {
-                        $jobs = mysqli_query($connection, "SELECT * FROM jobcard_master WHERE jobcard_no IN ($safe_jcnos) ORDER BY jobcard_no");
-                        while ($jobs && ($job = mysqli_fetch_assoc($jobs))) {
-                            if ($customer_type === '') {
-                                $customer_type = $job['customer_type'] ?? '';
-                                $customer_code = $job['customer_code'] ?? '';
-                                $customer_name = $job['customer_name'] ?? '';
-                                $customer_mobile_no = $job['customer_mobile_no'] ?? '';
-                            }
-                            if ($job['advance_cash'] > 0) $modes['cash'] = true;
-                            if ($job['advance_gpay'] > 0) $modes['online'] = true;
+                    foreach ($jcIds as $jcId) {
+                        if (!isset($jobs_map[$jcId])) continue;
+                        $job = $jobs_map[$jcId];
+                        if ($customer_type === '') {
+                            $customer_type = $job['customer_type'] ?? '';
+                            $customer_code = $job['customer_code'] ?? '';
+                            $customer_name = $job['customer_name'] ?? '';
+                            $customer_mobile_no = $job['customer_mobile_no'] ?? '';
                         }
+                        if ($job['advance_cash'] > 0) $modes['cash'] = true;
+                        if ($job['advance_gpay'] > 0) $modes['online'] = true;
                     }
                     if (strcasecmp($customer_type, "Credit") === 0) {
                         $modes['credit'] = true;
@@ -108,29 +123,20 @@ if(isset($_POST['from']))
                         $highlightCSS = ' class="highlight"';
                     }
                     $matchField = in_array($customer_code_txt, ['walkin','general'], true) ? $customer_type : $customer_code;
-                    if ($customer_code_txt !== 'all' && strcasecmp($customer_code_txt, $matchField) !== 0) continue;
+                    if ($customer_code_txt !== 'all' && strcasecmp(trim($customer_code_txt), trim((string)$matchField)) !== 0) continue;
                     if ($pay_mode_txt !== 'all' && !isset($modes[$pay_mode_txt])) continue;
                     $pay_mode = implode(',', array_keys($modes));
                         // ── Product-type breakdown for this SQ ──────────────────────
 						$row_type_disc  = ['PRINTING'=>0,'SERVICES'=>0,'MATERIALS'=>0,'IDCARDS'=>0,'PRODUCTS'=>0];
 						$row_type_value = ['PRINTING'=>0,'SERVICES'=>0,'MATERIALS'=>0,'IDCARDS'=>0,'PRODUCTS'=>0];
 						$row_type_count = ['PRINTING'=>0,'SERVICES'=>0,'MATERIALS'=>0,'IDCARDS'=>0,'PRODUCTS'=>0];
-						if ($safe_jcnos) {
-							$td_sql = "SELECT UPPER(COALESCE(NULLIF(job_type,''),'OTHER')) AS jt,
-							                  SUM(COALESCE(item_discount,0)) AS disc_sum,
-							                  SUM(COALESCE(value_amount,0)) AS value_sum,
-							                  COUNT(*) AS item_count
-							           FROM jobcard_details
-							           WHERE jobcard_no IN ($safe_jcnos)
-							           GROUP BY job_type";
-							if ($td_qry = mysqli_query($connection, $td_sql)) {
-								while ($td_row = mysqli_fetch_assoc($td_qry)) {
-									$jt = $td_row['jt'];
-									if (isset($row_type_disc[$jt])) {
-										$row_type_disc[$jt]  += floatval($td_row['disc_sum']);
-										$row_type_value[$jt] += floatval($td_row['value_sum']);
-										$row_type_count[$jt] += intval($td_row['item_count']);
-									}
+						foreach ($jcIds as $jcId) {
+							foreach ($types_map[$jcId] ?? [] as $td_row) {
+								$jt = $td_row['jt'];
+								if (isset($row_type_disc[$jt])) {
+									$row_type_disc[$jt]  += floatval($td_row['disc_sum']);
+									$row_type_value[$jt] += floatval($td_row['value_sum']);
+									$row_type_count[$jt] += intval($td_row['item_count']);
 								}
 							}
 						}
@@ -176,16 +182,7 @@ if(isset($_POST['from']))
 						$result.='</td>';
 						// Type column (separate)
 						$result.='<td '.$highlightCSS.'>'.htmlspecialchars($customer_type).'</td>';
-						$Gst_Inv_No='';
-						$inv_sql="SELECT invoice_no FROM sales_invoice_master WHERE FIND_IN_SET(".intval($row['quotation_no']).", REPLACE(sale_quotation_nos,' ','')) > 0";
-						
-						if($inv_qry=mysqli_query($connection,$inv_sql))
-						{
-							if($inv_row=mysqli_fetch_array($inv_qry))
-							{
-								$Gst_Inv_No=$inv_row["invoice_no"];
-							}
-						}
+						$Gst_Inv_No=$invoice_map[(int)$row['quotation_no']] ?? '';
 						$result.=$td_str.$Gst_Inv_No.'</td>'; 
 						$result.=$td_str.$row["created_by"].'</td>'; 
 						$result.=$td_str.date("h:i:s", strtotime($row["quotation_dt_tm"])).'</td>';
@@ -236,8 +233,8 @@ if(isset($_POST['from']))
 						$i++;
             }
         }
-        $result=$result.'</tbody>';
-		$result=$result.'</table>';
+        $result.='</tbody>';
+		$result.='</table>';
 	} 
 	$result.='</div>';
 	$result.='<div class="col-2 text-bg-light" style="border:1px solid #ccc;border-radius:5px;" >';

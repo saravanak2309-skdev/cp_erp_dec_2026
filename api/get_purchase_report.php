@@ -1,6 +1,6 @@
 <?php
 session_start();
-session_write_close(); // Release the session before running the query.
+require __DIR__ . '/require_login.php';
 include_once '../connect_db.php';
 $result=""; 
 if(isset($_GET['from']))
@@ -14,34 +14,34 @@ if(isset($_GET['from']))
     if($query=mysqli_query($connection,$sql))
 	{
 		$result='<table class="table table-bordered table-hover table-condensed table-striped " id="resultDetailTable">';
-			$result=$result.'<thead class="table-dark">';
-			$result=$result.'<tr> ';
-			$result=$result.'<th>SNo</th>';
-			$result=$result.'<th>Purchase Voucher No</th>'; 
-			$result=$result.'<th>DATE</th>';			
-			$result=$result.'<th>Amount</th>';
-			$result=$result.'<th>Vendor Code</th>';
-			$result=$result.'</tr>';
-			$result=$result.'</thead>';
-			$result=$result.'<tbody>';
+			$result.='<thead class="table-dark">';
+			$result.='<tr> ';
+			$result.='<th>SNo</th>';
+			$result.='<th>Purchase Voucher No</th>'; 
+			$result.='<th>DATE</th>';			
+			$result.='<th>Amount</th>';
+			$result.='<th>Vendor Code</th>';
+			$result.='</tr>';
+			$result.='</thead>';
+			$result.='<tbody>';
 			$i=1;
 		if(mysqli_num_rows($query)>0)
 		{ 
 			 while($row=mysqli_fetch_array($query)) {
-					$result=$result.'<tr>';
-					$result=$result.'<td>'.$i.'</td>';
-					$result=$result.'<td>'.$row["purchase_voucher_no"].'</td>';
-					$result=$result.'<td>'.date("d-m-Y", strtotime($row["purchase_date"])).'</td>';
-					$result=$result.'<td>'.$row["total_after_discount_value"].'</td>'; 
-					$result=$result.'<td>'.htmlspecialchars($row["vendor_code"]).'</td>'; 
-					$result=$result.'</tr>';
+					$result.='<tr>';
+					$result.='<td>'.$i.'</td>';
+					$result.='<td>'.$row["purchase_voucher_no"].'</td>';
+					$result.='<td>'.date("d-m-Y", strtotime($row["purchase_date"])).'</td>';
+					$result.='<td>'.$row["total_after_discount_value"].'</td>'; 
+					$result.='<td>'.htmlspecialchars($row["vendor_code"]).'</td>'; 
+					$result.='</tr>';
 					$i++;
 			  }
 			
 		}
 		 
-		$result=$result.'</tbody>';
-		$result=$result.'</table>';
+		$result.='</tbody>';
+		$result.='</table>';
 	} 
 }
 echo $result;

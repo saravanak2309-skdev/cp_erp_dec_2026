@@ -1,5 +1,6 @@
 <?php
 session_start();
+require __DIR__ . '/require_login.php';
 include_once '../connect_db.php';
 //JC
 /* $sql="select * from jobcard_master";

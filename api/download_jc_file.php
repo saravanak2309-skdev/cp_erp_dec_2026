@@ -18,6 +18,7 @@
  */
 
 session_start();
+session_write_close(); // Only read from here on; do not make other screens wait.
 include_once "../connect_db.php";
 
 if (empty($_SESSION['user_name'])) {

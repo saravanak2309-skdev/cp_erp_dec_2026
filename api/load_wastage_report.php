@@ -1,6 +1,6 @@
 <?php
 session_start();
-session_write_close(); // Release the session before running the query.
+require __DIR__ . '/require_login.php';
 include("../connect_db.php");
 $result=""; 
 $result="<style>th{text-align:center;}</style>";
@@ -38,35 +38,35 @@ if(isset($_POST['from']))
 		if($query=mysqli_query($connection,$sql))
 		{
 			$result.='<table class="table table-bordered table-hover table-condensed table-striped " id="resultDetailTable">';
-				$result=$result.'<thead class="table-dark">';
-				$result=$result.'<tr> ';
-				$result=$result.'<th>SNo</th>';
-				$result=$result.'<th>Date</th>';
-				$result=$result.'<th>Ref no</th>'; 
-				$result=$result.'<th>Machine</th>'; 
-				$result=$result.'<th>Stock Name</th>'; 
-				$result=$result.'<th>Qty</th>';
-				$result=$result.'<th>Value</th>'; 
-				$result=$result.'<th>Remarks</th>'; 
-				$result=$result.'<th>Creatd by</th>'; 
-				$result=$result.'<th>Time</th>'; 
-				$result=$result.'<th class="noPrint">Actions</th>'; 
+				$result.='<thead class="table-dark">';
+				$result.='<tr> ';
+				$result.='<th>SNo</th>';
+				$result.='<th>Date</th>';
+				$result.='<th>Ref no</th>'; 
+				$result.='<th>Machine</th>'; 
+				$result.='<th>Stock Name</th>'; 
+				$result.='<th>Qty</th>';
+				$result.='<th>Value</th>'; 
+				$result.='<th>Remarks</th>'; 
+				$result.='<th>Creatd by</th>'; 
+				$result.='<th>Time</th>'; 
+				$result.='<th class="noPrint">Actions</th>'; 
  
-				$result=$result.'</tr>';
-				$result=$result.'</thead>';
-				$result=$result.'<tbody>';
+				$result.='</tr>';
+				$result.='</thead>';
+				$result.='<tbody>';
 				$i=1;
 			if(mysqli_num_rows($query)>0)
 			{ 
 				 while($row=mysqli_fetch_array($query)) 
 				 {
-					$result=$result.'<tr>';
-					$result=$result.'<td>'.$i.'</td>';
-					$result=$result.'<td>'.date("d-m-Y", strtotime($row["wastage_date"])).'</td>';
-					$result=$result.'<td>'.$row["ref_no"].'</td>'; 
+					$result.='<tr>';
+					$result.='<td>'.$i.'</td>';
+					$result.='<td>'.date("d-m-Y", strtotime($row["wastage_date"])).'</td>';
+					$result.='<td>'.$row["ref_no"].'</td>'; 
 					$machine_name = ""; //machine_code
 					$stock_name = ""; //material_code
-					$sql="SELECT machine_name from machine_master where machine_code='".$row['machine_code']."'"; 
+					$sql="SELECT machine_name from machine_master where machine_code='".cp_sql_safe($row['machine_code'])."'"; 
 					if($query1=mysqli_query($connection,$sql))
 					{
 						if(mysqli_num_rows($query1)>0)
@@ -77,7 +77,7 @@ if(isset($_POST['from']))
 							}
 						} 
 					}
-					$sql="SELECT material_name from material_master where material_code='".$row['material_code']."'"; 
+					$sql="SELECT material_name from material_master where material_code='".cp_sql_safe($row['material_code'])."'"; 
 					if($query1=mysqli_query($connection,$sql))
 					{
 						if(mysqli_num_rows($query1)>0)
@@ -88,25 +88,25 @@ if(isset($_POST['from']))
 							}
 						} 
 					}	
-					$result=$result.'<td>'.$machine_name.'</td>'; 
-					$result=$result.'<td>'.$stock_name.'</td>'; 
-					$result=$result.'<td style="text-align:right;">'.$row["qty"].'</td>'; 
-					$result=$result.'<td style="text-align:right;">'.$row["value"].'</td>'; 
-					$result=$result.'<td>'.$row["remarks"].'</td>'; 
-					$result=$result.'<td>'.$row["created_by"].'</td>'; 
-					$result=$result.'<td>'.date("h:i:s", strtotime($row["wastage_date"])).'</td>'; 
-					$result=$result.'<td class="noPrint"><button class="btn btn-sm btn-danger deleteBtn mt-1 noPrint" onclick="fnWastageDelete('.$row["wastage_id"].')" >Delete</button></td>'; 
+					$result.='<td>'.$machine_name.'</td>'; 
+					$result.='<td>'.$stock_name.'</td>'; 
+					$result.='<td style="text-align:right;">'.$row["qty"].'</td>'; 
+					$result.='<td style="text-align:right;">'.$row["value"].'</td>'; 
+					$result.='<td>'.$row["remarks"].'</td>'; 
+					$result.='<td>'.$row["created_by"].'</td>'; 
+					$result.='<td>'.date("h:i:s", strtotime($row["wastage_date"])).'</td>'; 
+					$result.='<td class="noPrint"><button class="btn btn-sm btn-danger deleteBtn mt-1 noPrint" onclick="fnWastageDelete('.$row["wastage_id"].')" >Delete</button></td>'; 
 					$tot_cnt=$tot_cnt + $row["qty"];
 					$total_amount=$total_amount + $row["value"];
 					/*if($row["amount"] >0)
 					{
-						$result=$result.'<td>'.$row["amount"].' Cr</td>'; 
+						$result.='<td>'.$row["amount"].' Cr</td>'; 
 					}
 					else
 					{
-						$result=$result.'<td>'.abs($row["amount"]).' Dr</td>'; 
+						$result.='<td>'.abs($row["amount"]).' Dr</td>'; 
 					} */
-					$result=$result.'</tr>';
+					$result.='</tr>';
 					$i++;
 				}			
 			}
@@ -176,19 +176,19 @@ if(isset($_POST['from']))
 				}
 			}
 		}			
-			$result=$result.'</tbody>';
-			$result=$result.'<tfoot>';
-			$result=$result.'<tr>';
-			$result=$result.'<th colspan="5" style="text-align:right">Total:</th>';
-			$result=$result.'<th style="text-align:right;">'.$tot_cnt.'</th>';
-			$result=$result.'<th></th>';
-			$result=$result.'<th></th>';
-			$result=$result.'<th></th>';
-			$result=$result.'<th></th>';
-			$result=$result.'<th></th>';
-			$result=$result.'</tr>';
-			$result=$result.'</tfoot>';
-			$result=$result.'</table>';
+			$result.='</tbody>';
+			$result.='<tfoot>';
+			$result.='<tr>';
+			$result.='<th colspan="5" style="text-align:right">Total:</th>';
+			$result.='<th style="text-align:right;">'.$tot_cnt.'</th>';
+			$result.='<th></th>';
+			$result.='<th></th>';
+			$result.='<th></th>';
+			$result.='<th></th>';
+			$result.='<th></th>';
+			$result.='</tr>';
+			$result.='</tfoot>';
+			$result.='</table>';
 		} 
 
 	$result.='</div>';

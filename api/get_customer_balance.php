@@ -1,6 +1,9 @@
 <?php
 session_start();
+require __DIR__ . '/require_login.php';
 include_once '../connect_db.php';
+$_GET = cp_sql_safe($_GET);
+$_POST = cp_sql_safe($_POST);
 $result="";
 $sql="select sum(amount) as bal from journal_details where achead='".$_POST["achead_txt"]."';";
 //file_put_contents("a_get_cus_bal.txt",$sql);

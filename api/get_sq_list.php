@@ -5,68 +5,22 @@
  */
 
 session_start();
-session_write_close(); // Release the session before running the query.
+require __DIR__ . '/require_login.php';
 include_once "../connect_db.php";
-//header('Content-Type: application/json');
-$result="";
+require_once __DIR__ . '/list_filters.php';
 $sess_user_type = $_SESSION['user_type'] ?? '';
-$sess_user_name = $_SESSION['user_name'] ?? '';
-$sql="SELECT * FROM sales_quotation_master where is_this_converted_into_invoice<>1";
-if($sess_user_type == "OPERATOR")
-{
-	$dt2=date("Y-m-d");
-	$dt1=date('Y-m-d', strtotime($dt2. ' - 2 days'));
-	$sql.=" and created_by='".mysqli_real_escape_string($connection, $sess_user_name)."' and quotation_dt_tm between '".$dt1." 00:00:00' and '".$dt2." 23:59:59'";
-}
-$dt_range=$_POST['dt'] ?? '';
-$status_txt=$_POST["status_txt"] ?? 'all';
-if($status_txt!="all")
-	$sql="SELECT * FROM sales_quotation_master where is_this_converted_into_invoice=".$status_txt;
-else
-	$sql="SELECT * FROM sales_quotation_master where 1";
-/*if($dt_range!="All")
-{
-$dt = date("Y-m-d", strtotime($_POST['dt']));
-$sql.=" and quotation_dt_tm >='".$dt."'";  
-}*/
-if(strpos($dt_range,"~")===False)
-{
-	$dt = date("Y-m-d", strtotime($_POST['dt']));
-	$sql.=" and quotation_dt_tm >='".$dt."'";  
-}
-else
-{
-	$dt_ary=explode("~",$_POST["dt"]);
-	$sql.=" and quotation_dt_tm between '".date("Y-m-d", strtotime($dt_ary[0]))." 00:00:00' and '".date("Y-m-d", strtotime($dt_ary[1]))." 23:59:59'" ;  
-}
+$status_txt = $_POST["status_txt"] ?? 'all';
+$customer_code_txt = $_POST["customer_code_txt"] ?? 'all';
+$pay_mode_txt = $_POST["pay_mode_txt"] ?? 'all';
+[$from, $to] = cp_filter_dates($_POST['dt'] ?? '');
 
-$customer_code_txt=$_POST["customer_code_txt"] ?? 'all';
-/* if($customer_code_txt!="all")
-{
-	if($customer_code_txt=="walkin")
-	{
-		$sql.=" and customer_type='WalkIn'";
-	}elseif($customer_code_txt=="general")
-	{
-		$sql.=" and customer_type='General'";
-	}else
-	{
-		$sql.=" and customer_code='".$customer_code_txt."'";
-	}
-} */
-$user_name_txt=$_POST["user_name_txt"] ?? 'all';
-if($user_name_txt!="all")
-{
-	$sql.=" and created_by='".mysqli_real_escape_string($connection, $user_name_txt)."'";
-} else {
-	$sql.=" and created_by NOT IN (SELECT user_name FROM user_master WHERE is_hidden=1)";
-}
-$pay_mode_txt=$_POST["pay_mode_txt"] ?? 'all';
-
-
-//echo $sql;
-$stmt = $connection->query($sql);
-$data=[];
+$sql = "SELECT * FROM sales_quotation_master WHERE quotation_dt_tm BETWEEN '$from 00:00:00' AND '$to 23:59:59' AND "
+     . cp_filter_user_sql($connection, $_POST["user_name_txt"] ?? 'all');
+if ($status_txt === '0' || $status_txt === '1') $sql .= " AND is_this_converted_into_invoice=" . $status_txt;
+$rows = [];
+if ($stmt = $connection->query($sql)) $rows = $stmt->fetch_all(MYSQLI_ASSOC);
+$cards = cp_jobcards($connection, array_column($rows, 'jobcard_nos'));
+$qr_kinds = cp_qr_kinds($connection, array_keys($cards));
 $result="";
 
 // ── CSS only (script lives in dashboard.php — reuses .jc-action-wrap / .jc-dot-btn / .jc-drop-menu) ──────────────
@@ -192,64 +146,21 @@ $result.= '<tr style="background:#334155;">
 $result.= '</thead><tbody>';
 $sq_sno = 0;
 
- while ($row = $stmt->fetch_assoc()) {
+ foreach ($rows as $row) {
 		$td_str="<td>";
 		$highlightCSS="";
-		$det_sql="select * from jobcard_master where jobcard_no in (".$row["jobcard_nos"].");";
-		//echo $det_sql."<br>";
-		$customer_type="";
-		$customer_code="";
-		if($det_qry=mysqli_query($connection,$det_sql))
-		{
-			if($det_row=mysqli_fetch_array($det_qry))
-			{
-				$customer_type=$det_row["customer_type"];
-				$customer_code=$det_row["customer_code"];
-			}
-		}
+		$row_cards = array_values(array_intersect_key($cards, array_flip(cp_int_list($row["jobcard_nos"]))));
+		$customer_type = $row_cards[0]["customer_type"] ?? "";
+		$customer_code = $row_cards[0]["customer_code"] ?? "";
 		if($customer_type=="Credit"){ $td_str='<td class="highlight">';	$highlightCSS=' class="highlight"'; }
-		$valid_customer=1;
-		if($customer_code_txt!="all")
-		{
-			if($customer_code_txt!=$customer_type && $customer_code_txt!=$customer_code)
-			{
-				$valid_customer=0;
-				//log_this($customer_code_txt . " vs " .$customer_type." != ".($customer_code_txt!=$customer_type));
-				//log_this($customer_code_txt . " vs " .$customer_code." != ".($customer_code_txt!=$customer_code));
-			}
-		}
-		
-		 $Paymode="";
-		 if($row["balance_cash"]>0)
-		 {
-			 if($Paymode!="") $Paymode.=",";
-			 $Paymode="Cash"; 
-		 }
-		 if($row["balance_gpay"]>0)
-		 {
-			 if($Paymode!="") $Paymode.=",";
-			 $Paymode="Online"; 
-		 }
-		 if($customer_code!="" && $row["balance_received_total"]==0) 
-		 {
-			 if($Paymode!="") $Paymode.=",";
-			 $Paymode="Credit";
-		 }
-		
-		if($pay_mode_txt!="all")
-		{
-			if(strpos(strtoupper($Paymode),strtoupper($pay_mode_txt))===False)
-			{
-				$valid_customer=0;			
-			}
-		}		
+		$modes = cp_quote_paymodes($row, $row_cards);
+		$Paymode = implode(", ", $modes);
+		$valid_customer = cp_filter_customer($customer_code_txt, $customer_type, $customer_code) && cp_filter_paymode($pay_mode_txt, $modes);
 		if($valid_customer)
 		{
 		$sq_sno++;
 		$result.= '<tr data-id="'.$row["quotation_no"].'"> ';
 		$result.= '<td style="text-align:center;font-weight:600;font-size:0.82rem;">'.$sq_sno.'</td>';
-		$sql="SELECT * FROM  jobcard_master where jobcard_no in (".$row["jobcard_nos"].");"; 
-		
 		$customer_details="";
 		$act_customer_name=""; 
 		$customer_name=""; 
@@ -258,11 +169,9 @@ $sq_sno = 0;
 		$customer_city="";
 		$customer_mobile_no="";
 		$customer_gst_no="";
-		if($query=mysqli_query($connection,$sql))
 		{
-			if(mysqli_num_rows($query)>0)
 			{ 
-				 while($jcrows=mysqli_fetch_array($query)) 
+				 foreach($row_cards as $jcrows)
 				 {
 					if($jcrows["customer_name"] != "" )  $customer_name=$jcrows["customer_name"]; 
 					$act_customer_name=$customer_name;
@@ -297,7 +206,7 @@ $sq_sno = 0;
 		{
 		$result.= '<td '.$highlightCSS.' >';
 		if($customer_type!="WalkIn")
-			$result.= '<input type="checkbox" class="form-check-input select_sqs" value="'.$row["quotation_no"].'" jc_nos="'.$row["jobcard_nos"].'" customer="'.$act_customer_name.'" /> ';
+			$result.= '<input type="checkbox" class="form-check-input select_sqs" value="'.$row["quotation_no"].'" jc_nos="'.$row["jobcard_nos"].'" customer="'.htmlspecialchars($act_customer_name, ENT_QUOTES).'" /> ';
 		$result.= $row["quotation_no"].'</td>';
 		}
 		$result.= $td_str.date("d-m-Y",strtotime($row["quotation_dt_tm"])).'</td>';
@@ -305,7 +214,7 @@ $sq_sno = 0;
 		
 		
 		//$result.= '<td style="font-size:11px;">'.$customer_details.'</td>';
-		$result.= $td_str.'<span class="bold-customer">'.$customer_name.'</span></td>';
+		$result.= $td_str.'<span class="bold-customer">'.htmlspecialchars($customer_name).'</span></td>';
 		$discount=$row["discount"];
 		$result.= '<td  '.$highlightCSS.' style="font-size:11px;"><span class="bold-amount">'.$row["approximate_amount"].($discount>0?("-".$discount."=".($row["approximate_amount"]-$discount)):"") .'</span></td>';
 		
@@ -315,7 +224,7 @@ $sq_sno = 0;
 		//$customer_type=$row["customer_type"];
 		$highlightCSS="";
 		if($customer_type=="Credit") $highlightCSS=' class="highlight"';	
-		$result.= '     <td'.$highlightCSS.'>'.$Paymode.'</td>';
+		$result.= '     <td'.$highlightCSS.'>'.$Paymode.implode('', array_map(fn($k) => '<br>'.cp_qr_badge($k), array_unique(array_intersect_key($qr_kinds, array_flip(cp_int_list($row["jobcard_nos"])))))).'</td>';
 		
 		// ── Actions cell ──
 		$sqno = intval($row["quotation_no"]);

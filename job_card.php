@@ -487,9 +487,11 @@ margin:auto;
 							
 					<div class="col-1" id="qrCodeSection" style="text-align:center;border-left:1px solid #9d9191;">
 					<label class="form-check-label">QR CODE</label>
+					<div class="cp-qr-kind"></div>
 						<div class="container" style="width:auto;overflow:hidden;font-size:10px;text-align:center;font-weight:bold;">
 							<div id="qrcode" onclick="showPaymentQr()"></div>
 							<div id="username-slab" class="name-slab"> </div>
+							<button type="button" class="cp-mark-paid" onclick="fnMarkQrPaid(this)" style="display:none;margin-top:3px;width:100%;font-size:11px;padding:3px 2px;background:#16a34a;color:#fff;border:none;border-radius:3px;">Mark as Paid</button>
 						</div>
 					</div>
 					<div class="col-1 p-2" style="text-align:center;" >
@@ -779,7 +781,9 @@ display:none;">
 			JOB CARD NO : <span id="qr_jc_no"></span>
 			</div>
 			<div class="col-4 qrcodeDiv" style="text-align:center;" >
+			<div class="cp-qr-kind" style="margin-bottom:6px;"></div>
 			<div id="qrcodeNew" ></div>
+			<button type="button" class="cp-mark-paid" onclick="fnMarkQrPaid(this)" style="display:none;margin-top:8px;padding:6px 14px;background:#16a34a;color:#fff;border:none;border-radius:4px;">Mark as Paid</button>
 			</div>
 			<div class="col-4">
 			JOB CARD DATE : <span id="qr_jc_date"></span>
@@ -1091,6 +1095,10 @@ function Convert_and_Close_JCs(pBypassBalanceCheck)
 		if (!pBypassBalanceCheck && _balGpay > 0 && _canaraPaymentStatus !== 'SUCCESS') {
 
 			// QR was never generated — block outright. User must generate QR first.
+			if (_qrShown && _qrShown.kind === 'MANUAL') {
+				toastr.error("Check the bank app for ₹" + _balGpay.toFixed(2) + ", then click Mark as Paid under the QR code.");
+				return false;
+			}
 			if (_canaraCurrentTxnId === null) {
 				toastr.error("Please generate the QR code first and complete the payment before closing.");
 				return false;
@@ -1167,7 +1175,7 @@ function Convert_and_Close_JCs(pBypassBalanceCheck)
 			$("#qrCodeSection").hide();
 			$("#generateQrBtn").hide();
 			_canaraStopPolling();
-			alert("Converted Into SQ : "+sqno );
+			alert("Job Card " + $("#jobcard_no_txt").text() + " converted to Sales Quote " + sqno + ".");
 			if(is_gst_extra)
 			{
 				$.ajax({
@@ -1177,7 +1185,7 @@ function Convert_and_Close_JCs(pBypassBalanceCheck)
 					success: function (response) {
 						if(response == "Failed")
 						{
-							toastr.error("Failed to convert to Invoice!!!");
+							toastr.error("Sales Quote " + sqno + " could not be converted to an invoice.");
 							return;
 						}
 						else
@@ -1185,14 +1193,12 @@ function Convert_and_Close_JCs(pBypassBalanceCheck)
 							sino=response;
 							$('#si_no_txt').text(sino);
 							set_si_ui();
-							toastr.success("Successfully converted to Invoice. "+response);
+							toastr.success("Sales Invoice " + response + " created for Sales Quote " + sqno + " (Job Card " + $("#jobcard_no_txt").text() + ").");
 						}
 					}
 				});				
 			}
-			loadJobCardList();
-			loadSQList();
-			loadSIList();
+			fnRefreshDashboardLists();
 			
 			//close_globalView();
 			
@@ -1315,9 +1321,7 @@ function closeJobCard()
 	window._jcDirty = false;
 	if($("#globalView").css('display') !== 'none' )
 	{
-		$("#globalViewContentDiv").html("");
-		$("#globalView").hide();
-		
+		close_globalView();
 	}
 	else
 	{
@@ -1526,7 +1530,7 @@ function lookout_for_general_customer(pmobile_no="")
 	{
 	$.ajax({
 	type: "GET",
-	url: "api/get_general_customer_name.php?mb_no="+mobile_no,
+	url: "api/get_general_customer_name.php?mb_no="+encodeURIComponent(mobile_no),
 	async:false,
 	success: function (response) { 
 		if(response.trim()!="")
@@ -2109,10 +2113,10 @@ function saveJobCard()
 	}
 	else
 	{
-		// Block save only if a QR was generated but payment not yet confirmed
+		// Block save only if a QR is on screen but its payment is not yet confirmed
 		var _advOnlineAmt = parseFloat($("#advance_gpay_txt").val()) || 0;
-		if (_advOnlineAmt > 0 && _canaraCurrentTxnId !== null && _canaraPaymentStatus !== 'SUCCESS') {
-			alert("UPI payment of ₹" + _advOnlineAmt.toFixed(2) + " is not confirmed yet. Please complete the payment before saving.");
+		if (_advOnlineAmt > 0 && _qrShown && _canaraPaymentStatus !== 'SUCCESS') {
+			alert("UPI payment of ₹" + _advOnlineAmt.toFixed(2) + " is not confirmed yet.\n\nIf the money is in the bank app, click Mark as Paid under the QR code, then save.");
 			return;
 		}
 
@@ -2165,7 +2169,7 @@ function saveJobCard()
 			{
 				$("#printBtn").removeAttr('disabled');
 				jobcard_no_txt=response.substr(response.indexOf(":")+1);
-				toastr.success('Job Card No '+jobcard_no_txt);
+				toastr.success('Job Card ' + jobcard_no_txt + ' saved.');
 				$("#jobcard_no_txt").text(jobcard_no_txt);
 				_jcSaved = true;
 				window._jcDirty = false; // saved — no longer dirty
@@ -2241,16 +2245,14 @@ function load_job_cards_from_db(pVerb)
 				_canaraPaymentStatus = 'SUCCESS';
 				_jcSaved = true;
 				_showConfirmedQr();
-				$("#qr_status_waiting").hide();
-				$("#qr_status_failed").hide();
-				$("#qr_status_success").show();
+				_qrSetShown(jc_data["advance_qr_kind"], parseFloat(jc_data["advance_gpay_txt"]) || 0);
 				$("#generateQrAdvBtn").hide();
 				$("#qrCodeSection").show();
 			} else if (pVerb === "JC_2_SQ") {
 				// Reset payment state so balance QR can be generated fresh
 				_canaraPaymentStatus = null;
 				_canaraCurrentTxnId  = null;
-				$("#qrcode").html("");
+				_qrClear();
 				$("#qr_status_waiting").hide();
 				$("#qr_status_success").hide();
 				$("#qr_status_failed").hide();
@@ -2259,7 +2261,7 @@ function load_job_cards_from_db(pVerb)
 				_canaraPaymentStatus = null;
 				_canaraCurrentTxnId  = null;
 				_canaraStopPolling();
-				$("#qrcode").html("");
+				_qrClear();
 				$("#qr_status_waiting").hide();
 				$("#qr_status_success").hide();
 				$("#qr_status_failed").hide();
@@ -2564,7 +2566,7 @@ $("#advance_gpay_txt").on("keyup", function(e) {
 		$("#generateQrAdvBtn").show().prop('disabled', false).removeAttr('disabled');
 	} else {
 		$("#generateQrAdvBtn").hide();
-		if (amt <= 0) { $("#qrcode").html(""); _canaraStopPolling(); $("#closeBtn").prop("disabled", false); }
+		if (amt <= 0) { _qrClear(); _canaraStopPolling(); $("#closeBtn").prop("disabled", false); }
 	}
 });
 $("#advance_gpay_txt").on("change", function(e) {
@@ -2572,7 +2574,7 @@ $("#advance_gpay_txt").on("change", function(e) {
 	calc_adv_total();
 	var amt = parseFloat($(this).val()) || 0;
 	if (amt > 0 && _canaraPaymentStatus !== 'SUCCESS') { $("#generateQrAdvBtn").show().prop('disabled', false).removeAttr('disabled'); }
-	else { $("#generateQrAdvBtn").hide(); if (amt <= 0) { $("#qrcode").html(""); _canaraStopPolling(); $("#closeBtn").prop("disabled", false); } }
+	else { $("#generateQrAdvBtn").hide(); if (amt <= 0) { _qrClear(); _canaraStopPolling(); $("#closeBtn").prop("disabled", false); } }
 });
 $("#discount_txt").on("keyup", function(e) {
 	calc_bal_total();
@@ -2624,7 +2626,7 @@ $("#balance_gpay_txt").on("keyup change", function(e) {
 			$("#parkQrBtn").hide();
 			// Only clear QR if no active transaction is being polled (don't kill a live QR)
 			if (!_canaraCurrentTxnId) {
-				$("#qrcode").html("");
+				_qrClear();
 				_canaraStopPolling();
 			}
 		}
@@ -2680,6 +2682,51 @@ var _canaraFailedCount   = 0;   // consecutive FAILED responses before showing e
 var _jcSaved             = false; // true once job card has been saved — closeBtn stays enabled
 var _canaraLastPType     = 'JC'; // last pType passed to generate_qrcode — used by retryQrPayment
 
+// The QR on screen: { kind: 'BANK' or 'MANUAL', amount }, or null
+var _qrShown = null;
+function _qrSetShown(kind, amount) {
+	_qrShown = kind ? { kind: kind, amount: amount } : null;
+	$('.cp-qr-kind').html(cpQrBadge(kind));
+	$('.cp-mark-paid').toggle(!!kind && _canaraPaymentStatus !== 'SUCCESS');
+}
+function _qrClear() {
+	$('#qrcode').empty();
+	_qrSetShown(null);
+}
+
+/** Everything that changes on screen once the money is in, whoever confirmed it. */
+function _qrPaid(convertedSq) {
+	_canaraStopPolling();
+	_canaraFailedCount   = 0;
+	_canaraPaymentStatus = 'SUCCESS';
+	_showConfirmedQr();
+	$('#itemDiscountBtn, #generateQrAdvBtn, .cp-mark-paid').hide();
+	$('#closeBtn').prop('disabled', false);
+	var jobcard = $.trim($('#jobcard_no_txt').text());
+	toastr.success('Payment received' + (parseInt(jobcard) ? ' for Job Card ' + jobcard : '') + '.');
+	if (convertedSq) { // this Job Card was on hold for the payment
+		toastr.success('Job Card ' + jobcard + ' converted to Sales Quote ' + convertedSq + '.');
+		$('#sq_no_txt').text(convertedSq);
+		$('#saveBtn, #itemDiscountBtn, #printBtn, #newBtn, #goBtn, #parkQrBtn, #printSQBtn, #generateQrAdvBtn, #generateQrBtn, #nextBtn, #add_new_plus_btn').hide();
+		$('#closeBtn').show().prop('disabled', false);
+		fnRefreshDashboardLists();
+	}
+}
+
+function fnMarkQrPaid(button) {
+	if (!_qrShown) return;
+	var shown = _qrShown, extId = _canaraCurrentTxnId;
+	cpMarkQrPaid({
+		extId: extId, jobcard: parseInt($('#jobcard_no_txt').text()) ? $.trim($('#jobcard_no_txt').text()) : '', amount: shown.amount, source: _canaraLastPType,
+		customer: $('#customer_name_txt').val(), button: button,
+		done: function (result) {
+			if (_qrShown !== shown || _canaraPaymentStatus === 'SUCCESS') return;
+			_canaraCurrentTxnId = result.transaction_id; // linked to the Job Card when it is saved
+			_qrPaid(result.converted_sq);
+		}
+	});
+}
+
 function retryQrPayment() {
 	generate_qrcode(_canaraLastPType);
 }
@@ -2709,13 +2756,13 @@ function _canaraStartPolling(ext_id) {
 	_canaraStopPolling();
 	_canaraFailedCount = 0; // reset on each fresh poll session
 	var panel = document.getElementById('qrcode');
-    var busy = false;
+    var busy = false, late = false, tick = 0;
     var timer = _canaraPollingTimer = setInterval(function () {
         if (!panel.isConnected || timer !== _canaraPollingTimer || ext_id !== _canaraCurrentTxnId) {
             clearInterval(timer);
             return;
         }
-        if (busy) return;
+        if (busy || (late && ++tick % 7)) return;
         busy = true;
 		$.ajax({
 			url     : 'api/canara_qr_status.php',
@@ -2728,26 +2775,8 @@ function _canaraStartPolling(ext_id) {
 			success : function (res) {
 			if (!panel.isConnected || timer !== _canaraPollingTimer || ext_id !== _canaraCurrentTxnId) return;
             if (res.status === 'SUCCESS') {
-				_canaraStopPolling();
-				_canaraFailedCount   = 0;
-				_canaraPaymentStatus = 'SUCCESS';
-				$("#qr_status_waiting").hide();
-				$("#qr_status_failed").hide();
-				$("#qr_status_success").show();
-				_showConfirmedQr();
-				$("#itemDiscountBtn").hide();
-				$("#generateQrAdvBtn").hide();
-				toastr.success("Payment received via UPI!");
-				// If this JC was parked, the status call already converted it — refresh lists
-				if (res.converted_sq) {
-					toastr.success('JC auto-converted to SQ ' + res.converted_sq);
-					$('#sq_no_txt').text(res.converted_sq);
-					// Hide all action buttons — show only CLOSE
-					$('#saveBtn, #itemDiscountBtn, #printBtn, #newBtn, #goBtn, #parkQrBtn, #printSQBtn, #generateQrAdvBtn, #generateQrBtn, #nextBtn, #add_new_plus_btn').hide();
-					$('#closeBtn').show().prop('disabled', false);
-					loadJobCardList();
-					loadSQList();
-				}
+				// If this Job Card was on hold, the status call has already converted it
+				_qrPaid(res.converted_sq);
 			} else if (res.status === 'FAILED') {
 				// Bank sometimes returns FAILED as an intermediate state before finalising.
 				// Only show the error UI after 5 consecutive FAILED responses to avoid
@@ -2769,11 +2798,10 @@ function _canaraStartPolling(ext_id) {
 	// A previous QR must never expire the next transaction.
     _canaraExpiryTimer = setTimeout(function () {
         if (panel.isConnected && timer === _canaraPollingTimer && ext_id === _canaraCurrentTxnId) {
-			_canaraStopPolling();
-			if ($("#qr_status_success").is(":hidden")) {
-				$("#qr_status_waiting").hide();
-				$("#qr_status_failed").show();
-			}
+			// The bank can report a payment later than this: keep asking, every 20 s or so
+			late = true;
+			$("#qr_status_waiting").hide();
+			$("#qr_status_failed").show();
 		}
 	}, 300000);
 }
@@ -2833,12 +2861,12 @@ function fnParkJCForQRPayment() {
 		},
 		success: function(res) {
 			if (res.success) {
-				toastr.success("Job Card placed on hold. It will automatically convert to a Sales Quote once the QR payment is received.");
+				toastr.success("Job Card " + $("#jobcard_no_txt").text() + " placed on hold. It will automatically convert to a Sales Quote once the QR payment is received.");
 				$('#goBtn').hide();
 				$('#parkQrBtn').text('⏳ On Hold – Awaiting QR Payment').prop('disabled', true);
 				$('#closeBtn').show().prop('disabled', false);
 			} else {
-				toastr.error("Failed to park Job Card: " + (res.error || "Unknown error"));
+				toastr.error("Job Card " + $("#jobcard_no_txt").text() + " could not be placed on hold: " + (res.error || "Unknown error"));
 			}
 		},
 		error: function() { toastr.error("Network error while parking Job Card."); }
@@ -2867,7 +2895,7 @@ function generate_qrcode(pType) {
 	_canaraCurrentTxnId = null;
 	_canaraPaymentStatus = null;
 	$("#parkQrBtn").hide();   // hide until QR is successfully rendered
-	$("#qrcode").html("");
+	_qrClear();
 	$("#qrcodeNew").html("");
     $("#qrPaymentTitle").text("SCAN TO PAY");
     $("#username-slab").text("");
@@ -2896,25 +2924,14 @@ function generate_qrcode(pType) {
     }
 
     function renderFallbackQR() {
-		var pdfUrl = "img/qrcode.pdf";
-		var preview = $("<object>", {
-			data: pdfUrl + "#toolbar=0&navpanes=0&view=Fit",
-			type: "application/pdf",
-			"aria-label": "Fallback UPI payment QR",
-			style: "display:block;max-width:100%;background:#fff;"
-		});
-		var link = $("<a>", {
-			href: pdfUrl, target: "_blank", rel: "noopener",
-			text: "Open QR PDF"
-		}).on("click", function(event) { event.stopPropagation(); });
-		$("#qrcode").empty().append(preview.clone().attr({ width: 120, height: 150 }), link.clone(true));
-		$("#qrcodeNew").empty().append(preview.attr({ width: 200, height: 250 }), link);
-		$("#username-slab").text("Fallback QR");
-		$("#qr_jc_user_name").text("Fallback QR");
+		$("#qrcode").empty().append(cpManualQrView(120, 170));
+		$("#qrcodeNew").empty().append(cpManualQrView(260, 370));
+		$("#username-slab, #qr_jc_user_name").text("CITIZEN PRINTS");
+		_qrSetShown("MANUAL", amount);
 		$("#qr_jc_amount").text(amount.toFixed(2) + "/-");
 		$("#qr_jc_no").text(jobcard_no);
 		$("#qr_jc_date").text($('#jobcard_date_txt').text());
-		toastr.warning("Bank QR unavailable. Use the fallback QR for ₹" + amount.toFixed(2) + " and verify the payment manually.");
+		toastr.warning("The bank QR is not available. The customer can pay ₹" + amount.toFixed(2) + " to the manual QR. Check the bank app, then click Mark as Paid.");
 	}
 
 	// Call Canara Bank QR generation (Windows Server API)
@@ -2927,7 +2944,7 @@ function generate_qrcode(pType) {
     $.ajax({
 		url     : 'api/canara_qr_generate.php',
 		type    : 'POST',
-		timeout : 150000,  // 150 s — bank API can be slow; must exceed PHP+FastAPI chain
+		timeout : 30000,  // a little more than the server allows the bank
 		data    : { amount: amount.toFixed(2), jobcard_no: jobcard_no, payment_source: pType },
 		dataType: 'json',
 		success: function (res) {
@@ -2936,6 +2953,7 @@ function generate_qrcode(pType) {
 				if (res && res.already_paid) {
 					// JC already paid — show PAID badge and mark status as SUCCESS
 					_canaraPaymentStatus = 'SUCCESS';
+					$(".cp-mark-paid").hide();
 					_jcSaved = true; // treat as saved so closeBtn stays enabled
 					_showConfirmedQr();
 					$("#qr_status_waiting").hide();
@@ -2952,6 +2970,7 @@ function generate_qrcode(pType) {
 			_canaraCurrentTxnId = res.transaction_id;
 
 			_canaraRenderQR(res.qr_string);
+			_qrSetShown("BANK", amount);
 			// Show "Hold for QR Payment" only for balance QR (pType=SQ), not advance QR
 			if (pType === 'SQ') {
 				$("#parkQrBtn").show().prop("disabled", false);
@@ -3009,16 +3028,16 @@ function autocomplete(inp,code_inp, arr,pcode) {
           /*make the matching letters bold:*/
 		  if(val.length>0)
 		  {
-          b.innerHTML = arr[i].substr(0,match_pos);
-          b.innerHTML += "<strong>" + arr[i].substr(match_pos, val.length) + "</strong>";
-          b.innerHTML += arr[i].substr(match_pos+val.length);
+          b.innerHTML = cpEsc(arr[i].substr(0,match_pos));
+          b.innerHTML += "<strong>" + cpEsc(arr[i].substr(match_pos, val.length)) + "</strong>";
+          b.innerHTML += cpEsc(arr[i].substr(match_pos+val.length));
           /*insert a input field that will hold the current array item's value:*/
-          b.innerHTML += "<input type='hidden' value='" + arr[i] + "'  code_value='" + pcode[i] + "' >";
+          b.innerHTML += "<input type='hidden' value='" + cpEsc(arr[i]) + "'  code_value='" + cpEsc(pcode[i]) + "' >";
 		  }
 		  else
 		  {
-			 b.innerHTML = arr[i];
-			 b.innerHTML += "<input type='hidden' value='" + arr[i] + "'  code_value='" + pcode[i] + "' >";
+			 b.innerHTML = cpEsc(arr[i]);
+			 b.innerHTML += "<input type='hidden' value='" + cpEsc(arr[i]) + "'  code_value='" + cpEsc(pcode[i]) + "' >";
 		  }
           /*execute a function when someone clicks on the item value (DIV element):*/
 		  
@@ -3030,7 +3049,7 @@ function autocomplete(inp,code_inp, arr,pcode) {
 				{
 					
 					$.ajax({
-							url: 'api/get_customer_details.php?id='+code_inp.value,
+							url: 'api/get_customer_details.php?id='+encodeURIComponent(code_inp.value),
 							method: 'GET', 
 							success: function (response) {
 								 if(response != "")
@@ -3179,7 +3198,7 @@ $('#discount_txt').keydown(function(event) {
 				{
 					
 					$.ajax({
-							url: 'api/get_customer_details.php?id='+$(this).attr("cust_id"),
+							url: 'api/get_customer_details.php?id='+encodeURIComponent($(this).attr("cust_id")),
 							method: 'GET', 
 							success: function (response) {
 								 if(response != "")

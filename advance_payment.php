@@ -90,7 +90,9 @@ $adv_ac_mobiles = array_values(array_unique($adv_ac_mobiles));
           <hr/>
           <div class="adv-section-hdr" style="background:#198754;">📱 Scan &amp; Pay (GPay / UPI)</div>
           <div id="adv_qr_wrap">
+            <div id="adv_qr_kind" style="margin-bottom:4px;"></div>
             <div id="adv_qr_div" style="text-align:center; min-height:130px;"></div>
+            <button type="button" id="advMarkPaidBtn" class="btn btn-sm btn-success mt-1" onclick="fnAdvMarkPaid(this)" style="display:none;">Mark as Paid</button>
             <div id="adv_qr_upi_name" style="font-weight:bold; margin-top:6px;"></div>
             <div id="adv_qr_amount_label" style="font-size:1.1rem; color:#198754; font-weight:bold;"></div>
             <!-- Payment status indicators -->
@@ -211,14 +213,8 @@ function _advCanaraStartPolling(ext_id) {
     _advCanaraPollingTimer = setInterval(function() {
         $.getJSON('api/canara_qr_status.php', { ext_id: ext_id }, function(res) {
             if (res.status === 'SUCCESS') {
-                _advCanaraStopPolling();
-                _advCanaraFailedCount   = 0;
-                _advCanaraPaymentStatus = 'SUCCESS';
-                $("#adv_qr_status_waiting").hide();
-                $("#adv_qr_status_failed").hide();
-                $("#adv_qr_status_success").show();
-                $("#adv_save_pending_note").hide();
-                $("#adv_qr_div").html('<div style="background:#27ae60;color:#fff;font-size:13px;font-weight:bold;border-radius:6px;padding:12px 8px;text-align:center;line-height:1.8;">&#10003;<br>PAID</div>');
+                if (ext_id !== _advCanaraCurrentTxnId) return; // another QR has replaced this one
+                _advPaid();
                 toastr.success("Payment received via UPI!");
             } else if (res.status === 'FAILED') {
                 // Bank sometimes returns FAILED as an intermediate state before finalising.
@@ -249,6 +245,32 @@ function _advCanaraStartPolling(ext_id) {
     }, 300000);
 }
 
+var _advQrShown = null; // { kind, amount } of the QR on screen
+function _advSetShown(kind, amount) {
+    _advQrShown = kind ? { kind: kind, amount: amount } : null;
+    $('#adv_qr_kind').html(cpQrBadge(kind));
+    $('#advMarkPaidBtn').toggle(!!kind);
+}
+function _advPaid() {
+    _advCanaraStopPolling();
+    _advCanaraFailedCount   = 0;
+    _advCanaraPaymentStatus = 'SUCCESS';
+    $('#adv_qr_status_waiting, #adv_qr_status_failed, #adv_save_pending_note, #advMarkPaidBtn').hide();
+    $('#adv_qr_status_success').show();
+    $('#adv_qr_div').html('<div style="background:#27ae60;color:#fff;font-size:13px;font-weight:bold;border-radius:6px;padding:12px 8px;text-align:center;line-height:1.8;">&#10003;<br>PAID</div>');
+}
+function fnAdvMarkPaid(button) {
+    if (!_advQrShown) return;
+    var shown = _advQrShown;
+    cpMarkQrPaid({ extId: _advCanaraCurrentTxnId, amount: shown.amount, customer: $.trim($('#adv_customer_name').val()), button: button,
+        done: function (result) {
+            if (_advQrShown !== shown || _advCanaraPaymentStatus === 'SUCCESS') return;
+            _advCanaraCurrentTxnId = result.transaction_id;
+            _advPaid();
+            toastr.success('Payment received. Now save the advance.');
+        } });
+}
+
 function fnAdvRetryQR() {
     fnAdvGenerateQR();
 }
@@ -261,6 +283,7 @@ function fnAdvGenerateQR() {
     _advCanaraCurrentTxnId  = null;
     _advCanaraPaymentStatus = null;
     _advCurrentQrString     = null;
+    _advSetShown(null);
     $("#adv_qr_div").html("");
     $("#adv_qr_status_waiting").hide();
     $("#adv_qr_status_success").hide();
@@ -277,14 +300,28 @@ function fnAdvGenerateQR() {
     $("#adv_qr_div").html('<div style="color:#888;font-size:12px;padding:20px;">Generating QR…</div>');
     $("#adv_qr_status_waiting").show();
 
+    var request = window._advQrRequest = {};
+    function isCurrentRequest() { return window._advQrRequest === request && $('#adv_qr_section').is(':visible'); }
+    function showManualQr() {
+        $('#adv_qr_status_waiting').hide();
+        requestManualQr(isCurrentRequest, function () {
+            $('#adv_qr_div').empty().append(cpManualQrView(220, 312));
+            _advSetShown('MANUAL', amt);
+            toastr.warning('The bank QR is not available. Use the manual QR, check the bank app, then click Mark as Paid.');
+        }, function (message) {
+            $('#adv_qr_div').html('<div style="color:red;font-size:12px;">QR unavailable</div>');
+            toastr.warning(message);
+        });
+    }
     $.ajax({
         type:     "POST",
         url:      "api/canara_qr_generate.php",
         dataType: "json",
-        timeout:  150000,
+        timeout:  30000,
         data:     { amount: amt, jobcard_no: null, customer_name: $.trim($("#adv_customer_name").val()) },
         success: function(res) {
-            if (!res.success) {
+            if (!isCurrentRequest()) return;
+            if (!res || !res.success) {
                 if (res.already_paid) {
                     _advCanaraPaymentStatus = 'SUCCESS';
                     $("#adv_qr_div").html('<div style="background:#27ae60;color:#fff;font-size:13px;font-weight:bold;border-radius:6px;padding:12px 8px;text-align:center;line-height:1.8;">&#10003;<br>PAID</div>');
@@ -293,8 +330,7 @@ function fnAdvGenerateQR() {
                     $("#adv_qr_status_success").show();
                     toastr.info(res.error);
                 } else {
-                    $("#adv_qr_div").html('<div style="color:red;font-size:12px;">QR generation failed.</div>');
-                    $("#adv_qr_status_waiting").hide();
+                    showManualQr();
                 }
                 return;
             }
@@ -315,13 +351,14 @@ function fnAdvGenerateQR() {
                 $("#adv_qr_status_waiting").hide();
                 return;
             }
+            _advSetShown('BANK', amt);
             // Show the "you can save as pending" note
             $("#adv_save_pending_note").show();
             _advCanaraStartPolling(res.transaction_id);
         },
         error: function() {
-            $("#adv_qr_div").html('<div style="color:red;font-size:12px;">Network error generating QR.</div>');
-            $("#adv_qr_status_waiting").hide();
+            if (!isCurrentRequest()) return;
+            showManualQr();
         }
     });
 }
@@ -372,6 +409,10 @@ function fnSaveAdvancePayment() {
 
     if (mode === 'GPay') {
         // Must have generated a QR first
+        if (_advQrShown && _advQrShown.kind === 'MANUAL' && _advCanaraPaymentStatus !== 'SUCCESS') {
+            toastr.warning("Check the bank app, then click Mark as Paid before saving.");
+            return;
+        }
         if (!_advCanaraCurrentTxnId) {
             toastr.warning("Please generate the QR code before saving a GPay payment.");
             return;
@@ -490,6 +531,7 @@ function fnLoadAdvList() {
                 if (r.pay_mode === 'GPay') {
                     if (qrStatus === 'PAID') {
                         payStatusHtml = '<span class="badge-qr-paid">&#10003; Paid</span>';
+                        if (r.ext_transaction_id) payStatusHtml += '<br>' + cpQrBadge(r.ext_transaction_id.indexOf('MANUAL') === 0 ? 'MANUAL' : 'BANK');
                     } else if (qrStatus === 'PENDING') {
                         payStatusHtml = '<span class="badge-qr-pending">&#9203; Awaiting</span>';
                         if (r.ext_transaction_id) pendingExtIds.push(r.ext_transaction_id);

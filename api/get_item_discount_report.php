@@ -6,7 +6,7 @@
  * Only rows where item_discount > 0 are returned.
  */
 session_start();
-session_write_close(); // Release the session before running the query.
+require __DIR__ . '/require_login.php';
 include_once '../connect_db.php';
 
 $from_date = isset($_POST['from_date']) ? trim($_POST['from_date']) : date('Y-m-d');

@@ -7,6 +7,7 @@
 mysqli_report(MYSQLI_REPORT_OFF);
 header('Content-Type: application/json');
 session_start();
+session_write_close(); // Only read from here on; do not make other screens wait.
 if (empty($_SESSION['logged_in'])) {
     echo json_encode(['success' => false, 'error' => 'Unauthorized']);
     exit;

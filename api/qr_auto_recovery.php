@@ -17,7 +17,7 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 // Bank requests can take tens of seconds. Allow navigation during recovery.
-session_write_close();
+require __DIR__ . '/require_login.php';
 include_once __DIR__ . '/../connect_db.php';
 include_once __DIR__ . '/canara_bank_lib.php';
 

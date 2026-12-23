@@ -5,6 +5,7 @@
    Column names verified against jobcard_master schema.
    ================================================================ */
 session_start();
+require __DIR__ . '/require_login.php';
 include_once '../connect_db.php';
 
 $result = "Failed";
@@ -46,28 +47,22 @@ if(isset($_POST['jobcard_no']) && $_POST['jobcard_no'] != "")
 		}
 	}
 
-	/* ── 2. Save machine spillage ── */
-	if(isset($_POST['machine_spillage_details']) && $_POST['machine_spillage_details'] != "")
+	/* ── 2. Save spillage, in the same tables as "Mark as completed" ── */
+	$spillage_lists = ['material_spillage_details' => true, 'machine_spillage_details' => false];
+	foreach($spillage_lists as $list => $is_material)
 	{
-		$machine_spillage_details = json_decode($_POST['machine_spillage_details'], true);
-
-		if(is_array($machine_spillage_details))
+		foreach((array)json_decode($_POST[$list] ?? '', true) as $row)
 		{
-			foreach($machine_spillage_details as $machine)
-			{
-				$m_jobcard_no  = mysqli_real_escape_string($connection, $machine['jobcard_no']);
-				$machine_code  = mysqli_real_escape_string($connection, $machine['machine_code']);
-				$spillage_count= floatval($machine['spillage_count']);
-
-				if($machine_code != "")
-				{
-					$sql_mac = "UPDATE job_card_wise_machine_usage
-					            SET    spillage_count = $spillage_count
-					            WHERE  jobcard_no   = '$m_jobcard_no'
-					              AND  machine_code = '$machine_code'";
-					mysqli_query($connection, $sql_mac);
-				}
-			}
+			$count   = floatval($row['spillage_count'] ?? 0);
+			$machine = mysqli_real_escape_string($connection, $row['machine_code'] ?? '');
+			if($count <= 0) continue;
+			if($is_material)
+				$sql_spill = "INSERT INTO job_card_wise_material_spillage (jobcard_no, jobcard_date, material_code, machine_code, spillage_count)
+				              VALUES ('$jobcard_no', NOW(), '".mysqli_real_escape_string($connection, $row['material_code'] ?? '')."', '$machine', $count)";
+			else
+				$sql_spill = "INSERT INTO job_card_wise_machine_spillage (jobcard_no, jobcard_date, machine_code, spillage_count)
+				              VALUES ('$jobcard_no', NOW(), '$machine', $count)";
+			mysqli_query($connection, $sql_spill);
 		}
 	}
 
@@ -84,9 +79,7 @@ if(isset($_POST['jobcard_no']) && $_POST['jobcard_no'] != "")
 	     discount_amount        decimal  ← whole-card discount
 	     item_discount_total    decimal  ← sum of per-item discounts
 	   ──────────────────────────────────────────────────────── */
-	$closed_by = isset($_SESSION['username'])
-	             ? mysqli_real_escape_string($connection, $_SESSION['username'])
-	             : 'system';
+	$closed_by = mysqli_real_escape_string($connection, $_SESSION['user_name']);
 	$closed_on = date('Y-m-d H:i:s');
 
 	$sql_master = "UPDATE jobcard_master

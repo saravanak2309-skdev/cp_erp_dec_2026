@@ -1,4 +1,6 @@
 <?php
+session_start();
+require __DIR__ . '/require_login.php';
 include '../connect_db.php';
 
 if(isset($_POST['action']))
@@ -101,10 +103,11 @@ if ($action == 'read') {
 }
 elseif ($action == 'add') {
     $dt=date("Y-m-d",strtotime($_POST["purchase_date"]));
+	$purchase_details_array= cp_sql_safe(json_decode($_POST['allTableData'], true));
+	$_POST = cp_sql_safe($_POST);
 $sql = "INSERT INTO `purchase_master`(`purchase_voucher_no`, `vendor_code`, `vendor_invoice_no`, `purchase_date`, `vendor_invoice_date`, `our_po_no`, `discount_value`, `total_after_discount_value`, `igst_value`, `cgst_value`, `sgst_value`, `net_total_value` ) VALUES ('".$_POST["purchase_voucher_no"]."','".$_POST["vendor_code"]."','".$_POST["vendor_invoice_no"]."','".$dt."','".date("Y-m-d",strtotime($_POST["vendor_invoice_date"]))."','".$_POST["our_po_no"]."','0','".$_POST["total_after_discount_value"]."','".$_POST["igst_value"]."','".$_POST["cgst_value"]."','".$_POST["sgst_value"]."','".$_POST["net_total_value"]."')";
 	if(mysqli_query($connection,$sql))
 	{
-		$purchase_details_array= json_decode($_POST['allTableData'], true);
 		for($i=0;$i<count($purchase_details_array);$i++)
 		{
 			$sql = "INSERT INTO `purchase_details`(`purchase_voucher_no`, `material_code`, `purchase_price`, `qty`, `gst_percentage`, `item_discount`) VALUES ('".$_POST["purchase_voucher_no"]."','".$purchase_details_array[$i]['material_code']."','".$purchase_details_array[$i]['purchase_price']."','".$purchase_details_array[$i]['qty']."','".$purchase_details_array[$i]['gst']."','".$purchase_details_array[$i]['discount']."')";

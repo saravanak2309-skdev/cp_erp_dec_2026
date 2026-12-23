@@ -6,6 +6,8 @@
  *
  * URL: https://citizenprintz.in/storefront/api/canara_oauth_start.php
  */
+session_start();
+require __DIR__ . '/require_login.php';
 include_once 'canara_bank_lib.php';
 
 // Build Canara Bank authorization URL

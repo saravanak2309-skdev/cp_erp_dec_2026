@@ -1,6 +1,7 @@
- <?php 
+<?php 
 // Saravanan changes
 session_start();
+require __DIR__ . '/require_login.php';
 include_once '../connect_db.php';
 $result = "";
 

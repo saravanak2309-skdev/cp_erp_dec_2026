@@ -1,7 +1,7 @@
 <?php
 error_reporting(0);
 session_start();
-session_write_close(); // Release the session before running the query.
+require __DIR__ . '/require_login.php';
 include_once '../connect_db.php';
 header('Content-Type: application/json');
 

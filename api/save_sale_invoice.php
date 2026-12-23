@@ -1,5 +1,6 @@
 <?php
 session_start();
+require __DIR__ . '/require_login.php';
 include_once '../connect_db.php';
 $result="Failed";
 if(isset($_GET['sq_no']))
@@ -82,7 +83,7 @@ if(isset($_GET['sq_no']))
 			if($row=mysqli_fetch_array($query))
 			{					  
 //compare states and find out whether it belongs to igst or cgst,sgst category
-				$customer_code = $row["customer_code"];
+				$customer_code = cp_sql_safe($row["customer_code"] ?? '');
 				$customer_Type = $row["customer_type"];
 				$customer_state_code = $row["customer_state_code"];
 				$customer_state = $row["customer_state"];

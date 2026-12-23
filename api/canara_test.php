@@ -3,6 +3,8 @@
  * Canara Bank environment diagnostic — upload & run once, then delete.
  * Visit: https://citizenprintz.in/storefront/api/canara_test.php
  */
+session_start();
+require __DIR__ . '/require_login.php';
 ini_set('display_errors', 1);
 error_reporting(E_ALL);
 header('Content-Type: text/html; charset=utf-8');

@@ -150,6 +150,7 @@ div.dt-container div.dt-length select { width: 50px; }
 			</div>
 			<div class="lr-fg" style="flex:2;">
 				<label>Account Head</label>
+				<input type="text" id="achead_search" autocomplete="off" placeholder="Type a name or code to search" />
 				<select id="achead"></select>
 			</div>
 			<button type="button" class="lr-btn-search" onclick="fnSearch()">
@@ -176,14 +177,17 @@ $(document).ready(function() {
 		dateFormat: 'dd-mm-yy'
 	});
 	reload_acheads();
+	$("#achead_search").on("input", filter_acheads).on("keydown", function(e) {
+		if (e.key === "Enter") { e.preventDefault(); fnSearch(); }
+	});
+	$("#fromDtTxt, #toDtTxt, #achead").on("change", clear_ledger);
 });
 
 function reload_acheads() {
 	var actype_txt = $("#actype_txt").val();
     var account = document.getElementById('achead');
     $(account).empty();
-    $(document).trigger('cp:clearReport');
-    $('#reportResultDiv').empty();
+    clear_ledger();
 	$.ajax({
 		type: "POST",
 		url: "api/get_acheads.php?actype_txt="+actype_txt,
@@ -191,19 +195,38 @@ function reload_acheads() {
 			if (!account.isConnected || $("#actype_txt").val() !== actype_txt) return;
             if(response != "") {
 				$("#achead").empty();
-				var ans = response.split("^");
-				for(var i=0; i<ans.length; i++) {
-					var st = ans[i];
-					if(st.length>0) {
-						var stary = st.split("~");
-						$(account).append(new Option(stary[1], stary[0]));
-					}
-				}
+				_ledgerHeads = response.split("^").filter(Boolean).map(function(st) {
+					var parts = st.split("~");
+					return { code: parts[0], name: parts[1] };
+				});
+				filter_acheads();
 			} else {
 				toastr.error("Failed to get details!!!");
 			}
 		}
 	});
+}
+
+var _ledgerHeads = [];
+// Show only the accounts whose name or code contains the typed text.
+function filter_acheads() {
+	var $select = $("#achead"), chosen = $select.val();
+	var typed = $("#achead_search").val().toLowerCase().trim();
+	var found = _ledgerHeads.filter(function(h) {
+		return !typed || h.name.toLowerCase().includes(typed) || h.code.toLowerCase().includes(typed);
+	});
+	$select.empty();
+	if (!typed || found.length !== 1) $select.append(new Option(found.length ? "Select (" + found.length + ")" : "No match", "Select"));
+	found.forEach(function(h) {
+		$select.append(new Option(h.name === h.code ? h.name : h.name + "  [" + h.code + "]", h.code));
+	});
+	if (found.some(function(h) { return h.code === chosen; })) $select.val(chosen);
+	if ($select.val() !== chosen) clear_ledger();
+}
+// The figures on screen must always belong to the filters above them.
+function clear_ledger() {
+	$(document).trigger("cp:clearReport");
+	$("#reportResultDiv, #sidebarPanels").empty();
 }
 
 function printLedgerDiv(divId) {

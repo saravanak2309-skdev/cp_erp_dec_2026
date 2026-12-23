@@ -1,6 +1,6 @@
 <?php
 session_start();
-session_write_close(); // Release the session before running the query.
+require __DIR__ . '/require_login.php';
 include_once "../connect_db.php";
 
 $from = date("Y-m-d", strtotime($_GET['dt1']));
@@ -11,7 +11,7 @@ $sql="select y.machine_code,x.cnt from (SELECT a.machine_code,sum(a.sheet_count)
 //echo $sql;
 $stmt = $connection->query($sql);
  while($row = $stmt->fetch_assoc()) {
-	$md_sql="select * from machine_eod_counter_details where machine_code='".$row["machine_code"]."' and dt <'".$from."'  order by dt desc limit 1";
+	$md_sql="select * from machine_eod_counter_details where machine_code='".cp_sql_safe($row["machine_code"])."' and dt <'".$from."'  order by dt desc limit 1";
 	$prev_dt="";
 	$prev_dt_cntr=0;
 	if($md_qry=mysqli_query($connection,$md_sql))

@@ -1,9 +1,10 @@
 <?php
 mysqli_report(MYSQLI_REPORT_OFF);
 session_start();
-session_write_close(); // Release the session before running the query.
+require __DIR__ . '/require_login.php';
 include_once __DIR__ . '/../connect_db.php';
 include_once __DIR__ . '/canara_bank_lib.php';
+require_once __DIR__ . '/doc_links.php';
 
 if (!isset($connection) || $connection === false) {
     echo json_encode(['error' => 'DB connection failed']);
@@ -30,7 +31,6 @@ $user_esc   = mysqli_real_escape_string($connection, $user);
 // Calls the bank statement API for the date range, then cross-references with
 // local canara_transactions using ext_transaction_id to update payment status.
 
-$_DEBUG = [];
 if (empty($_POST['local_only'])) {
 $stmt_from_wider = date('Y-m-d', strtotime($from . ' -7 days'));
 
@@ -61,25 +61,6 @@ $stmt_resp = curl_exec($ch);
 $stmt_http = curl_getinfo($ch, CURLINFO_HTTP_CODE);
 curl_close($ch);
 
-// ── DEBUG: collect info to return in JSON response ──────────────────────────
-$_DEBUG = [];
-$_DEBUG['php_timezone'] = date_default_timezone_get();
-$_DEBUG['php_now'] = date('Y-m-d H:i:s');
-$_DEBUG['bank_api_http_code'] = $stmt_http;
-$_DEBUG['bank_api_raw_response'] = $stmt_resp ? json_decode($stmt_resp, true) : $stmt_resp;
-
-// DB paid_at values for today's transactions
-$db_debug_q = mysqli_query($connection,
-    "SELECT ext_transaction_id, status, paid_at, created_at, updated_at
-     FROM canara_transactions WHERE DATE(created_at) = '$from' OR DATE(paid_at) = '$from'
-     ORDER BY created_at DESC LIMIT 30");
-$_DEBUG['db_rows'] = [];
-if ($db_debug_q) {
-    while ($dd = mysqli_fetch_assoc($db_debug_q)) {
-        $_DEBUG['db_rows'][] = $dd;
-    }
-}
-
 if ($stmt_http === 200 && $stmt_resp) {
     $stmt_json = json_decode($stmt_resp, true);
     $bank_txns = [];
@@ -93,9 +74,6 @@ if ($stmt_http === 200 && $stmt_resp) {
         $bank_txns = $stmt_json['data'];
     }
 
-    // DEBUG: capture first 3 bank transactions with ALL their keys
-    $_DEBUG['bank_txns_count'] = count($bank_txns);
-    $_DEBUG['bank_txns_sample'] = array_slice($bank_txns, 0, 3);
 
     // Index bank transactions by extTransactionId for fast lookup
     $bank_by_ext = [];
@@ -248,21 +226,10 @@ $rows = [];
 $total_amt = 0;
 
 if ($q = mysqli_query($connection, $sql)) {
-    while ($r = mysqli_fetch_assoc($q)) {
-        $sq_num = '';
-        if (!empty($r['pqc_sq_no'])) {
-            $sq_num = $r['pqc_sq_no'];
-        } elseif (!empty($r['jobcard_no'])) {
-            $jcno_s = intval($r['jobcard_no']);
-            $sq_lk  = mysqli_query($connection,
-                "SELECT quotation_no FROM sales_quotation_master
-                 WHERE FIND_IN_SET($jcno_s, REPLACE(jobcard_nos,' ','')) > 0
-                 LIMIT 1");
-            if ($sq_lk && $sq_r = mysqli_fetch_assoc($sq_lk)) {
-                $sq_num = $sq_r['quotation_no'];
-            }
-        }
-        $r['sq_no_resolved'] = $sq_num;
+    $txn_rows = mysqli_fetch_all($q, MYSQLI_ASSOC);
+    $sq_map = cp_quotes_by_jobcard($connection, array_column($txn_rows, 'jobcard_no'));
+    foreach ($txn_rows as $r) {
+        $r['sq_no_resolved'] = $r['pqc_sq_no'] ?: ($sq_map[(int)$r['jobcard_no']]['quotation_no'] ?? '');
         $rows[] = $r;
         $total_amt += floatval($r['amount']);
     }
@@ -310,6 +277,9 @@ foreach ($rows as $r) {
 
     // QR cell
     $qr_str = $r['qr_string'] ?? '';
+    $badge = cp_qr_badge(cp_qr_kind($r['ext_transaction_id']));
+    if (preg_match('/^MANUAL_OVERRIDE_(.+)/', $r['txn_id'] ?? '', $m)) $badge .= '<br><small>Marked paid by ' . htmlspecialchars($m[1]) . '</small>';
+    if ($r['rrn']) $badge .= '<br><small>Ref ' . htmlspecialchars($r['rrn']) . '</small>';
     if ($qr_str) {
         $qr_attr = htmlspecialchars($qr_str, ENT_QUOTES, 'UTF-8');
         $qr_cell = '<td style="text-align:center;vertical-align:middle;">'
@@ -317,14 +287,14 @@ foreach ($rows as $r) {
                  . 'style="width:60px;height:60px;cursor:pointer;display:inline-block;'
                  . 'opacity:0.35;border:1px dashed #999;border-radius:4px;padding:2px;" '
                  . 'title="Click to zoom (Paid)"></div>'
-                 . '</td>';
+                 . '<br>' . $badge . '</td>';
     } else {
-        $qr_cell = '<td style="text-align:center;color:#bbb;">—</td>';
+        $qr_cell = '<td style="text-align:center;">' . $badge . '</td>';
     }
 
     $tbody .= '<tr>';
     $tbody .= '<td style="text-align:center;">'.$sno--.'</td>';
-    $tbody .= '<td>'.$paid_at.'</td>';
+    $tbody .= '<td data-order="'.htmlspecialchars($r['paid_at'] ?: $r['created_at']).'">'.$paid_at.'</td>';
     $tbody .= '<td>'.$t_badge.'</td>';
     $tbody .= '<td>'.$jc_no.'</td>';
     $tbody .= '<td>'.$sq_no.'</td>';
@@ -348,6 +318,5 @@ $summary .= '</table>';
 echo json_encode([
     'table_html'   => $table,
     'summary_html' => $summary,
-    '_DEBUG'        => $_DEBUG,
 ]);
 ?>

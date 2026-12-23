@@ -230,16 +230,16 @@ function autocomplete(inp,code_inp, arr,pcode) {
           /*make the matching letters bold:*/
 		  if(val.length>0)
 		  {
-          b.innerHTML = arr[i].substr(0,match_pos);
-          b.innerHTML += "<strong>" + arr[i].substr(match_pos, val.length) + "</strong>";
-          b.innerHTML += arr[i].substr(match_pos+val.length);
+          b.innerHTML = cpEsc(arr[i].substr(0,match_pos));
+          b.innerHTML += "<strong>" + cpEsc(arr[i].substr(match_pos, val.length)) + "</strong>";
+          b.innerHTML += cpEsc(arr[i].substr(match_pos+val.length));
           /*insert a input field that will hold the current array item's value:*/
-          b.innerHTML += "<input type='hidden' value='" + arr[i] + "'  code_value='" + pcode[i] + "' >";
+          b.innerHTML += "<input type='hidden' value='" + cpEsc(arr[i]) + "'  code_value='" + cpEsc(pcode[i]) + "' >";
 		  }
 		  else
 		  {
-			 b.innerHTML = arr[i];
-			 b.innerHTML += "<input type='hidden' value='" + arr[i] + "'  code_value='" + pcode[i] + "' >";
+			 b.innerHTML = cpEsc(arr[i]);
+			 b.innerHTML += "<input type='hidden' value='" + cpEsc(arr[i]) + "'  code_value='" + cpEsc(pcode[i]) + "' >";
 		  }
           /*execute a function when someone clicks on the item value (DIV element):*/
 		  

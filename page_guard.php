@@ -10,3 +10,6 @@ if (empty($_SERVER['HTTP_X_REQUESTED_WITH']) ||
     header("Location: index.php");
     exit;
 }
+// Screens only read the session. Holding it open makes every other request of the same
+// user wait until this page has finished.
+if (session_status() === PHP_SESSION_ACTIVE) session_write_close();

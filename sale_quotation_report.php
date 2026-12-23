@@ -197,7 +197,7 @@ div.dt-container div.dt-length select { width: 50px; }
 						$sql="select customer_code,customer_name from customer_master order by customer_name;";
 						if($qry=mysqli_query($connection,$sql))
 							while($row=mysqli_fetch_array($qry))
-								echo '<option value="'.$row["customer_code"].'">'.$row["customer_name"].'</option>';
+								echo '<option value="'.htmlspecialchars($row["customer_code"], ENT_QUOTES).'">'.htmlspecialchars($row["customer_name"]).'</option>';
 					?>
 				</select>
 			</div>

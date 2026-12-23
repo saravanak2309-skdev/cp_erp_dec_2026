@@ -1,4 +1,6 @@
 <?php
+session_start();
+require __DIR__ . '/require_login.php';
 header('Content-Type: application/json');
 include_once '../connect_db.php';
 

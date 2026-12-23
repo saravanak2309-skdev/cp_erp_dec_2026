@@ -39,7 +39,7 @@ session_write_close();
 	<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
 	<script src="js/jquery-3.7.1.min.js" crossorigin="anonymous"></script>
 	<script src="js/report-dates.js"></script>
-	<script src="js/screen-refresh.js?v=3"></script>
+	<script src="js/screen-refresh.js?v=4"></script>
 	
 	<!--Boostrap-->	
 		
@@ -111,6 +111,7 @@ function printDiv(data) {
 	//div_selector='"#'+divId+'"';
 	//data=$("#"+divId).html();
 	//data='<div style="font-size:0.6vw;font-weight:normal;">'+data+'</div>';
+	data=$("<div>").append($.parseHTML(data)).find(".dataTables_length,.dataTables_filter,.dataTables_info,.dataTables_paginate,.dt-buttons").remove().end().html();
 	w=window.open();
 	w.document.write(data);
 	w.print();

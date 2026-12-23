@@ -115,7 +115,7 @@ div.dt-container div.dt-length label {
 				{
 					while($row=mysqli_fetch_array($qry))
 					{
-						echo '<option value="'.$row["customer_code"].'">'.$row["customer_name"].'</option>';
+						echo '<option value="'.htmlspecialchars($row["customer_code"], ENT_QUOTES).'">'.htmlspecialchars($row["customer_name"]).'</option>';
 					}
 				}
 			?>
@@ -232,6 +232,12 @@ function fnSearch()
 			{  
 				$('#reportResultDiv').html('');
 				$('#reportResultDiv').html(response); 
+				$('#resultDetailTable').DataTable({
+					lengthMenu: [[-1, 25, 50, 100], ["All", 25, 50, 100]],
+					language: { emptyTable: 'No data available in table' },
+					dom: 'lBfrtip',
+					buttons: [{ extend: 'excelHtml5', text: 'Export to Excel', title: 'Job Card Report', className: 'btn buttons-excel' }]
+				});
 			}
 			else
 			{

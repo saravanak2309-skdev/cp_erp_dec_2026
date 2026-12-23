@@ -1,7 +1,8 @@
 <?php
 session_start();
-session_write_close(); // Release the session before running the query.
+require __DIR__ . '/require_login.php';
 include_once '../connect_db.php';
+include_once 'doc_links.php';
 $result=""; 
 if(isset($_POST['from']))
 {
@@ -27,7 +28,7 @@ if(isset($_POST['from']))
 			$sql.=" and customer_type='General'";
 		}else
 		{
-			$sql.=" and customer_code='".$customer_code_txt."'";
+			$sql.=" and TRIM(customer_code)=TRIM('".$customer_code_txt."')";
 		}
 	}
 	$user_name_txt=$_POST["user_name_txt"];
@@ -50,23 +51,25 @@ if(isset($_POST['from']))
 	if($query=mysqli_query($connection,$sql))
 	{
 		$result.='<table class="table table-bordered table-hover table-condensed table-striped " id="resultDetailTable">';
-			$result=$result.'<thead class="table-dark">';
-			$result=$result.'<tr> ';
-			$result=$result.'<th>S.No</th>';
-			$result=$result.'<th>JC Date</th>'; 
-			$result=$result.'<th>JC No</th>';
-			$result=$result.'<th>Customer</th>';
-			$result=$result.'<th>User</th>';
-			$result=$result.'<th>Time</th>';
-			//$result=$result.'<th>JC Details</th>';
-			$result=$result.'<th>App.Amount</th>';
-			$result=$result.'<th>Adv.Amount</th>';
-			$result=$result.'<th>Paymode</th>';
-			$result=$result.'<th>Actions</th>';
-			$result=$result.'</tr>';
-			$result=$result.'</thead>';
-			$result=$result.'<tbody>';
+			$result.='<thead class="table-dark">';
+			$result.='<tr> ';
+			$result.='<th>S.No</th>';
+			$result.='<th>JC Date</th>'; 
+			$result.='<th>JC No</th>';
+			$result.='<th>SQ No</th>';
+			$result.='<th>Customer</th>';
+			$result.='<th>User</th>';
+			$result.='<th>Time</th>';
+			//$result.='<th>JC Details</th>';
+			$result.='<th>App.Amount</th>';
+			$result.='<th>Adv.Amount</th>';
+			$result.='<th>Paymode</th>';
+			$result.='<th>Actions</th>';
+			$result.='</tr>';
+			$result.='</thead>';
+			$result.='<tbody>';
 			$i=1;
+			$quotes=cp_quotes_by_jobcard($connection, cp_result_numbers($query,'jobcard_no'));
 		if(mysqli_num_rows($query)>0)
 		{ 
 			 while($row=mysqli_fetch_array($query)) {
@@ -85,10 +88,11 @@ if(isset($_POST['from']))
                     if($pay_mode_txt=="all" || in_array($pay_mode_txt, $modes, true))
 					{
 
-						$result=$result.'<tr>'; 					
-						$result=$result.$td_str.$i.'</td>';
-						$result=$result.$td_str.date("d-m-Y", strtotime($row["jobcard_date"])).'</td>';
-						$result=$result.$td_str.'<a  target="_blank" href="jc_print_out.php?jc='.$row["jobcard_no"].'">'.$row["jobcard_no"].'</a></td>';
+						$result.='<tr>'; 					
+						$result.=$td_str.$i.'</td>';
+						$result.=$td_str.date("d-m-Y", strtotime($row["jobcard_date"])).'</td>';
+						$result.=$td_str.'<a  target="_blank" href="jc_print_out.php?jc='.$row["jobcard_no"].'">'.$row["jobcard_no"].'</a></td>';
+						$result.=$td_str.($quotes[$row["jobcard_no"]]["quotation_no"] ?? '').'</td>';
 						
 						$customer_name=$row["customer_name"];
 						if($row["customer_type"]!="Credit")
@@ -107,22 +111,22 @@ if(isset($_POST['from']))
 							if(!$row["void_job_card"])								
 								$total_credit+=$row["approximate_amount"];
 						}
-						$result=$result.$td_str.$customer_name.'</td>';					
-						$result=$result.$td_str.$row["created_by"].'</td>';
-						$result=$result.$td_str.date("h:i:s", strtotime($row["created_dt_tm"])).'</td>';
-						$result=$result.'<td align="right"'.$highlightCSS.'>'.$row["approximate_amount"].'</td>';
+						$result.=$td_str.htmlspecialchars($customer_name).'</td>';					
+						$result.=$td_str.$row["created_by"].'</td>';
+						$result.=$td_str.date("h:i:s", strtotime($row["created_dt_tm"])).'</td>';
+						$result.='<td align="right"'.$highlightCSS.'>'.$row["approximate_amount"].'</td>';
 						$advance_amount=$row["advance_amount"];
 						if($advance_amount==0)$advance_amount="";
-						$result=$result.$td_str.$advance_amount.'</td>';
+						$result.=$td_str.$advance_amount.'</td>';
 						if (!$row["void_job_card"]) {
                             $total_online += $row["advance_gpay"];
                             $total_cash += $row["advance_cash"];
                         }
                         $pay_mode = implode(", ", array_map("ucfirst", $modes));
-                        $result=$result.$td_str.$pay_mode.'</td>';
+                        $result.=$td_str.$pay_mode.'</td>';
 
-						$result=$result.$td_str.'<a  onclick="showJobCard('.$row["jobcard_no"].','."''".')"><i class="fas fa-desktop"></i></a></td>';
-						$result=$result.'</tr>';
+						$result.=$td_str.'<a  onclick="showJobCard('.$row["jobcard_no"].','."''".')"><i class="fas fa-desktop"></i></a></td>';
+						$result.='</tr>';
 						$i++;
 					}
 /* 					else
@@ -133,8 +137,8 @@ if(isset($_POST['from']))
 			
 		}
 		 
-		$result=$result.'</tbody>';
-		$result=$result.'</table>';
+		$result.='</tbody>';
+		$result.='</table>';
 	} 
 	$result.='</div>';
 	$result.='<div class="col-2 text-bg-light" style="border-left:1px inset #ccc;" >';

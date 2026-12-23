@@ -1,6 +1,8 @@
 <?php
 session_start();
+require __DIR__ . '/require_login.php';
 include("../connect_db.php");
+$_POST = cp_sql_safe($_POST); // remarks and codes may contain quotes
 $result="Failed"; 
 if(isset($_POST['type']))
 {
@@ -51,7 +53,7 @@ if(isset($_POST['type']))
 					$result.='<td>'.$row["ref_no"].'</td>'; 
 					$machine_name = ""; //machine_code
 					$stock_name = ""; //material_code
-					$sql="SELECT machine_name from machine_master where machine_code='".$row['machine_code']."'"; 
+					$sql="SELECT machine_name from machine_master where machine_code='".cp_sql_safe($row['machine_code'])."'"; 
 					if($query1=mysqli_query($connection,$sql))
 					{
 						if(mysqli_num_rows($query1)>0)
@@ -62,7 +64,7 @@ if(isset($_POST['type']))
 							}
 						} 
 					}
-					$sql="SELECT material_name from material_master where material_code='".$row['material_code']."'"; 
+					$sql="SELECT material_name from material_master where material_code='".cp_sql_safe($row['material_code'])."'"; 
 					if($query1=mysqli_query($connection,$sql))
 					{
 						if(mysqli_num_rows($query1)>0)

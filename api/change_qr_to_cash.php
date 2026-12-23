@@ -8,6 +8,7 @@
  * - Fixes journal: removes old SB/GPay entry, posts new CASH entry.
  */
 session_start();
+require __DIR__ . '/require_login.php';
 include_once '../connect_db.php';
 include_once 'canara_bank_lib.php';
 

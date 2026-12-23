@@ -1,5 +1,6 @@
 <?php
 session_start();
+require __DIR__ . '/require_login.php';
 include_once __DIR__ . '/../connect_db.php';
 include_once __DIR__ . '/canara_bank_lib.php';
 header('Content-Type: application/json');

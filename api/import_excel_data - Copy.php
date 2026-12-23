@@ -1,5 +1,7 @@
 <?php
 $result="";  
+session_start();
+require __DIR__ . '/require_login.php';
 include_once '../connect_db.php';
 
 require __DIR__ . '/vendor/autoload.php'; 

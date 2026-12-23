@@ -11,6 +11,7 @@ mysqli_report(MYSQLI_REPORT_OFF); // must be before any include — PHP 8.1 thro
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { http_response_code(200); exit; }
 header('Content-Type: application/json');
 session_start();
+require __DIR__ . '/require_login.php';
 
 include_once __DIR__ . '/../connect_db.php';
 include_once __DIR__ . '/canara_bank_lib.php';
@@ -61,7 +62,8 @@ curl_setopt_array($ch, [
     CURLOPT_POST           => true,
     CURLOPT_POSTFIELDS     => '',
     CURLOPT_RETURNTRANSFER => true,
-    CURLOPT_TIMEOUT        => 120,  // 120 s — gives FastAPI full time to call the bank
+    CURLOPT_CONNECTTIMEOUT => 8,
+    CURLOPT_TIMEOUT        => 20,   // the customer is waiting: after this the screen offers the manual QR
     CURLOPT_SSL_VERIFYPEER => false,
     CURLOPT_SSL_VERIFYHOST => false,
     CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
@@ -73,14 +75,14 @@ $curl_err  = curl_error($ch);
 curl_close($ch);
 
 if ($curl_err || $http_code !== 200) {
-    echo json_encode(['success' => false, 'error' => 'FastAPI unreachable: ' . ($curl_err ?: "HTTP $http_code"), '_debug' => $response]);
+    echo json_encode(['success' => false, 'error' => 'FastAPI unreachable: ' . ($curl_err ?: "HTTP $http_code")]);
     exit;
 }
 
 $data = json_decode($response, true);
 
 if (!$data || empty($data['qr_string']) || empty($data['transaction_id'])) {
-    echo json_encode(['success' => false, 'error' => $data['detail'] ?? 'QR generation failed', '_debug' => $response]);
+    echo json_encode(['success' => false, 'error' => $data['detail'] ?? 'QR generation failed']);
     exit;
 }
 

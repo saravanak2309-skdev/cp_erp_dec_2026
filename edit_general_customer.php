@@ -152,7 +152,9 @@ function egc_search() {
   egc_render(filtered);
 }
 
+var egc_shownRows = [];
 function egc_render(rows) {
+  egc_shownRows = rows || [];
   var html = "";
   if (!rows || rows.length === 0) {
     html = "<tr><td colspan='7' class='text-center text-muted'>No customers found</td></tr>";
@@ -160,17 +162,14 @@ function egc_render(rows) {
     $.each(rows, function(i, r) {
       html += "<tr>";
       html += "<td>" + (i + 1) + "</td>";
-      html += "<td>" + (r.customer_name || "-") + "</td>";
-      html += "<td>" + (r.customer_mobile_no || "-") + "</td>";
-      html += "<td>" + (r.customer_addr1 || "") + (r.customer_addr2 ? ", " + r.customer_addr2 : "") + "</td>";
-      html += "<td>" + (r.customer_city || "-") + "</td>";
-      html += "<td>" + (r.customer_gst_no || "-") + "</td>";
+      html += "<td>" + cpEsc(r.customer_name || "-") + "</td>";
+      html += "<td>" + cpEsc(r.customer_mobile_no || "-") + "</td>";
+      html += "<td>" + cpEsc((r.customer_addr1 || "") + (r.customer_addr2 ? ", " + r.customer_addr2 : "")) + "</td>";
+      html += "<td>" + cpEsc(r.customer_city || "-") + "</td>";
+      html += "<td>" + cpEsc(r.customer_gst_no || "-") + "</td>";
       html += "<td class='d-flex gap-1'>"
-            + "<button class='btn btn-sm btn-warning' onclick='egc_openEdit("
-            + JSON.stringify(r).replace(/'/g, "\\'") + ")'>Edit</button>"
-            + "<button class='btn btn-sm btn-danger' onclick='egc_confirmDelete("
-            + JSON.stringify(r.customer_mobile_no).replace(/'/g, "\\'") + ","
-            + JSON.stringify(r.customer_name).replace(/'/g, "\\'") + ")'>Delete</button>"
+            + "<button class='btn btn-sm btn-warning' onclick='egc_openEdit(egc_shownRows[" + i + "])'>Edit</button>"
+            + "<button class='btn btn-sm btn-danger' onclick='egc_confirmDelete(egc_shownRows[" + i + "].customer_mobile_no, egc_shownRows[" + i + "].customer_name)'>Delete</button>"
             + "</td>";
       html += "</tr>";
     });

@@ -1,7 +1,8 @@
 <?php
 session_start();
-session_write_close(); // Release the session before running the query.
+require __DIR__ . '/require_login.php';
 include_once '../connect_db.php';
+include_once 'doc_links.php';
 $result=""; 
 if(isset($_POST['from']))
 {
@@ -14,7 +15,9 @@ if(isset($_POST['from']))
 	if($show_summary_chk)
 	{
 		// SUMMARY MODE — 7 columns (no Username)
-		$sql="SELECT c.product_code, c.product_name, b.job_type,
+		// STRAIGHT_JOIN: start from the date range. Left alone, MySQL starts from the product
+		// list and reads every job card line ever saved.
+		$sql="SELECT STRAIGHT_JOIN c.product_code, c.product_name, b.job_type,
 		             sum(b.total_qty) as total_qty, 
 		             sum(b.value_amount) as selling_price,
 		             sum(COALESCE(b.item_discount,0)) as total_item_discount,
@@ -34,8 +37,8 @@ if(isset($_POST['from']))
 	}
 	else
 	{
-		// DETAIL MODE — 8 columns (with Username)
-		$sql="SELECT a.jobcard_no, c.product_name, b.job_type, 
+		// DETAIL MODE — 10 columns (with JC No, SQ No and Username)
+		$sql="SELECT STRAIGHT_JOIN a.jobcard_no, c.product_name, b.job_type, 
 		             b.total_qty, 
 		             b.value_amount as selling_price,
 		             COALESCE(b.item_discount,0) as item_discount,
@@ -52,6 +55,7 @@ if(isset($_POST['from']))
 			$sql.=" AND a.created_by NOT IN (SELECT user_name FROM user_master WHERE is_hidden=1)";
 		if($job_type_txt!="all")
 			$sql.=" AND b.job_type='".mysqli_real_escape_string($connection,$job_type_txt)."'";
+		$sql.=" ORDER BY c.product_name, a.jobcard_no";
 	}
 
 	$grand_gross    = 0;
@@ -62,6 +66,7 @@ if(isset($_POST['from']))
 
 	if($query = mysqli_query($connection,$sql))
 	{
+		$quotes = $show_summary_chk ? [] : cp_quotes_by_jobcard($connection, cp_result_numbers($query,'jobcard_no'));
 		if(mysqli_num_rows($query)>0)
 		{ 
 			while($row = mysqli_fetch_assoc($query))
@@ -77,6 +82,8 @@ if(isset($_POST['from']))
 
 				$rows_html .= '<tr>';
 				$rows_html .= '<td>'.$i.'</td>'; 
+				if(!$show_summary_chk)
+					$rows_html .= '<td>'.$row["jobcard_no"].'</td><td>'.($quotes[$row["jobcard_no"]]["quotation_no"] ?? '').'</td>';
 				$rows_html .= '<td>'.htmlspecialchars($row["product_name"]).'</td>'; 
 				$rows_html .= '<td>'.htmlspecialchars($row["job_type"]).'</td>';
 				$rows_html .= '<td style="text-align:right;">'.$row["total_qty"].'</td>';
@@ -97,6 +104,7 @@ if(isset($_POST['from']))
 	// ── THEAD ─────────────────────────────────────────────────────────────
 	$result .= '<thead class="table-dark"><tr>';
 	$result .= '<th>S.No</th>';
+	if(!$show_summary_chk) $result .= '<th>JC No</th><th>SQ No</th>';
 	$result .= '<th>Stock Name</th>'; 
 	$result .= '<th>Stock Group</th>';
 	$result .= '<th style="text-align:right;">Total Qty</th>';
@@ -109,10 +117,10 @@ if(isset($_POST['from']))
 
 	// ── TFOOT — totals go here, NOT in tbody ──────────────────────────────
 	// Summary=7 cols: colspan(4)+gross+disc+net = 7
-	// Detail =8 cols: colspan(4)+gross+disc+net+empty = 8
+	// Detail =10 cols: colspan(6)+gross+disc+net+empty = 10
 	$result .= '<tfoot>';
 	$result .= '<tr style="background:#fdff9f;font-weight:bold;">';
-	$result .= '<td colspan="4" style="text-align:right;">TOTAL</td>';
+	$result .= '<td colspan="'.($show_summary_chk?4:6).'" style="text-align:right;">TOTAL</td>';
 	$result .= '<td style="text-align:right;">'.ind_money($grand_gross,2).'</td>';
 	$result .= '<td style="text-align:right;color:red;">'.ind_money($grand_discount,2).'</td>';
 	$result .= '<td style="text-align:right;color:green;">'.ind_money($grand_net,2).'</td>';

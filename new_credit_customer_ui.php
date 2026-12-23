@@ -132,9 +132,7 @@ $(document).ready(function () {
 	
 	
 	var cust_opening_balance=0.0;
-	cust_opening_balance=$("#cust-opening_balance").val();
-	if(isNaN(cust_opening_balance)) cust_opening_balance=0.00;
-	else cust_opening_balance=parseFloat(cust_opening_balance);
+	cust_opening_balance=parseFloat($("#cust-opening_balance").val()) || 0;
 	
 	mf=$('input[name="optcrdr"]:checked').val();
 	cust_opening_balance*=mf;

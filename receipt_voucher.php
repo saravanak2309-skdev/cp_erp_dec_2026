@@ -211,7 +211,7 @@ div.dt-container div.dt-length label {
 					{ 
 						while($data=mysqli_fetch_array($row))
 						{
-							echo '<option value="'.$data["customer_code"].'">'.$data["customer_name"].'</option>';           
+							echo '<option value="'.htmlspecialchars($data["customer_code"], ENT_QUOTES).'">'.htmlspecialchars($data["customer_name"]).'</option>';           
 						}
 					}
 					?> 

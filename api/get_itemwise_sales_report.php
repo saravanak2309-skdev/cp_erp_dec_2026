@@ -1,7 +1,8 @@
 <?php
 session_start();
-session_write_close(); // Release the session before running the query.
+require __DIR__ . '/require_login.php';
 include_once '../connect_db.php';
+include_once 'doc_links.php';
 
 if (!isset($_POST['from'])) { echo json_encode([]); exit; }
 
@@ -83,6 +84,7 @@ $iw_total_qty    = 0;
 $iw_total_amount = 0;
 $i = 1;
 if ($q = mysqli_query($connection, $sql)) {
+    $quotes = $show_summary ? [] : cp_quotes_by_jobcard($connection, cp_result_numbers($q, 'jobcard_no'));
     while ($r = mysqli_fetch_assoc($q)) {
         $qty    = floatval($r['total_qty']);
         $rate   = floatval($r['rate']);
@@ -92,7 +94,7 @@ if ($q = mysqli_query($connection, $sql)) {
 
         $iw_rows .= '<tr>';
         $iw_rows .= '<td>'.$i.'</td>';
-        if (!$show_summary) $iw_rows .= '<td>'.$r['jobcard_no'].'</td>';
+        if (!$show_summary) $iw_rows .= '<td>'.$r['jobcard_no'].'</td><td>'.($quotes[$r['jobcard_no']]['quotation_no'] ?? '').'</td>';
         $iw_rows .= '<td>'.htmlspecialchars($r['material_name']).'</td>';
         $iw_rows .= '<td>'.htmlspecialchars($r['category2']).'</td>';
         $iw_rows .= '<td style="text-align:right;">'.ind_money($qty,0,false).'</td>';
@@ -106,11 +108,11 @@ if ($q = mysqli_query($connection, $sql)) {
 
 // Build table HTML
 // Summary cols: S.No | Material Name | Category | Qty | Rate | Amount         = 6
-// Detail cols:  S.No | JC No | Material Name | Category | Qty | Rate | Amount | User = 8
+// Detail cols:  S.No | JC No | SQ No | Material Name | Category | Qty | Rate | Amount | User = 9
 $iw_table  = '<table class="table table-bordered table-hover table-condensed table-striped" id="iwDetailTable">';
 $iw_table .= '<thead class="table-dark"><tr>';
 $iw_table .= '<th>S.No</th>';
-if (!$show_summary) $iw_table .= '<th>JC No</th>';
+if (!$show_summary) $iw_table .= '<th>JC No</th><th>SQ No</th>';
 $iw_table .= '<th>Material Name</th><th>Sub Category</th>';
 $iw_table .= '<th style="text-align:right;">Qty Used</th>';
 $iw_table .= '<th style="text-align:right;">Product Price (₹)</th>';
@@ -118,7 +120,7 @@ $iw_table .= '<th style="text-align:right;">Amount (₹)</th>';
 if (!$show_summary) $iw_table .= '<th>User</th>';
 $iw_table .= '</tr></thead>';
 $iw_table .= '<tfoot><tr style="background:#fdff9f;font-weight:bold;">';
-$iw_table .= '<td colspan="'.($show_summary?3:4).'" style="text-align:right;">TOTAL</td>';
+$iw_table .= '<td colspan="'.($show_summary?3:5).'" style="text-align:right;">TOTAL</td>';
 $iw_table .= '<td style="text-align:right;">'.ind_money($iw_total_qty,0,false).'</td>';
 $iw_table .= '<td></td>';
 $iw_table .= '<td style="text-align:right;color:green;">'.ind_money($iw_total_amount,2).'</td>';

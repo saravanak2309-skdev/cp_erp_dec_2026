@@ -1,6 +1,6 @@
 <?php
 session_start();
-session_write_close(); // Release the session before running the query.
+require __DIR__ . '/require_login.php';
 include_once '../connect_db.php';
 $result=""; 
 $machine_ary=[];
@@ -69,20 +69,20 @@ if(isset($_POST['from']))
 					}
 					$machine_ary[$machine_code]+=$row["usage_count"];
 					$machine_cnt_ary[$machine_code]+=$row["usage_count"];
-/* 					$result=$result.'<tr>';
-					$result=$result.'<td>'.$i.'</td>';
-					$result=$result.'<td>'.date("d-m-Y", strtotime($row["jobcard_date"])).'</td>';
+/* 					$result.='<tr>';
+					$result.='<td>'.$i.'</td>';
+					$result.='<td>'.date("d-m-Y", strtotime($row["jobcard_date"])).'</td>';
 					
-					$result=$result.'<td>'.$row["jobcard_no"].'</td>';
-					$result=$result.'<td>'.str_replace("_"," ",$row["material_code"]).'</td>';
-					$result=$result.'<td>'.$row["usage_count"].'</td>';
-					$result=$result.'<td>'.str_replace("_"," ",$row["machine_code"]).'</td>';
-					//$result=$result.'<td>'.$row["machine_code"]."= ".$machine_ary[$machine_code].'</td>';
+					$result.='<td>'.$row["jobcard_no"].'</td>';
+					$result.='<td>'.str_replace("_"," ",$row["material_code"]).'</td>';
+					$result.='<td>'.$row["usage_count"].'</td>';
+					$result.='<td>'.str_replace("_"," ",$row["machine_code"]).'</td>';
+					//$result.='<td>'.$row["machine_code"]."= ".$machine_ary[$machine_code].'</td>';
 					
-					$result=$result.'<td>'.$machine_ary[$machine_code].'</td>';
-					$result=$result.'<td>'.date("h:i:s", strtotime($row["created_dt_tm"])).'</td>';
-					$result=$result.'<td>'.$row["created_by"].'</td>'; 
-					$result=$result.'</tr>';
+					$result.='<td>'.$machine_ary[$machine_code].'</td>';
+					$result.='<td>'.date("h:i:s", strtotime($row["created_dt_tm"])).'</td>';
+					$result.='<td>'.$row["created_by"].'</td>'; 
+					$result.='</tr>';
 					$i++; */
 					
 					$new_row=new row_object(date("d-m-Y",strtotime($row["jobcard_date"])),$row["jobcard_no"],str_replace("_"," ",$row["material_code"]),$row["usage_count"],str_replace("_","",$row["machine_code"]),$machine_ary[$machine_code],date("h:i:s",strtotime($row["created_dt_tm"])),$row["created_by"]);
@@ -162,21 +162,21 @@ if(isset($_POST['from']))
 	
 	$result.='<div class="row"><div class="col-10"  id="printable_div">';
 	$result.='<table class="table table-bordered table-hover table-condensed table-striped " id="resultDetailTable">';
-	$result=$result.'<thead class="table-dark">';
-	$result=$result.'<tr> ';
-	$result=$result.'<th>SNo</th>';
-	$result=$result.'<th>Job Card Date</th>'; 
-	$result=$result.'<th>Job Card No</th>'; 
-	$result=$result.'<th>Product</th>'; 
+	$result.='<thead class="table-dark">';
+	$result.='<tr> ';
+	$result.='<th>SNo</th>';
+	$result.='<th>Job Card Date</th>'; 
+	$result.='<th>Job Card No</th>'; 
+	$result.='<th>Product</th>'; 
 
-	$result=$result.'<th>Qty</th>'; 
-	$result=$result.'<th>Machine</th>'; 
-	$result=$result.'<th>Meter</th>'; 
-	$result=$result.'<th>Time</th>'; 
-	$result=$result.'<th>User</th>'; 
-	$result=$result.'</tr>';
-	$result=$result.'</thead>';
-	$result=$result.'<tbody>';
+	$result.='<th>Qty</th>'; 
+	$result.='<th>Machine</th>'; 
+	$result.='<th>Meter</th>'; 
+	$result.='<th>Time</th>'; 
+	$result.='<th>User</th>'; 
+	$result.='</tr>';
+	$result.='</thead>';
+	$result.='<tbody>';
 	$i=1;
 function cmp( $a, $b )
 { 
@@ -185,25 +185,25 @@ function cmp( $a, $b )
 usort($rows,'cmp');	
 	foreach ( $rows as $r)
 	{
-	$result=$result.'<tr>';
-	$result=$result.'<td>'.$i++.'</td>';
-	$result=$result.'<td>'.$r->dt.'</td>';
+	$result.='<tr>';
+	$result.='<td>'.$i++.'</td>';
+	$result.='<td>'.$r->dt.'</td>';
 
-	$result=$result.'<td>'.$r->jc_no.'</td>';
-	$result=$result.'<td>'.$r->material.'</td>';
-	$result=$result.'<td>'.$r->qty.'</td>';
-	$result=$result.'<td>'.$r->machine.'</td>';
-	$result=$result.'<td>'.$r->meter.'</td>';
-	$result=$result.'<td>'.$r->time.'</td>';
-	$result=$result.'<td>'.$r->user.'</td>';
+	$result.='<td>'.$r->jc_no.'</td>';
+	$result.='<td>'.$r->material.'</td>';
+	$result.='<td>'.$r->qty.'</td>';
+	$result.='<td>'.$r->machine.'</td>';
+	$result.='<td>'.$r->meter.'</td>';
+	$result.='<td>'.$r->time.'</td>';
+	$result.='<td>'.$r->user.'</td>';
 
 
-	$result=$result.'</tr>';
+	$result.='</tr>';
 
 	}
 
-	$result=$result.'</tbody>';
-	$result=$result.'</table>';
+	$result.='</tbody>';
+	$result.='</table>';
 	$result.='</div>';
 	$result.='<div class="col-2 text-bg-light" style="border-left:1px inset #ccc;" >';
 	$result.='<div  id="card_1">';

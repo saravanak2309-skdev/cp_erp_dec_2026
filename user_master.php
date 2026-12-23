@@ -143,10 +143,10 @@ $(document).ready(function () {
   $('#userDiv').on('click', '.editBtn', function () {
     const row = $(this).closest('tr');
 	 
-    var code = row.data('id'); 
+    var code = row.attr('data-id'); 
 	 
 	$('#actionId').val('update');
-	$.get('api/crud_user_api.php?action=editrow&code='+code, function (data) {
+	$.get('api/crud_user_api.php?action=editrow&code='+encodeURIComponent(code), function (data) {
       let rows = ''; 
 	  for(var i=0;i<data.length;i++)
 	  { 
@@ -164,14 +164,14 @@ $(document).ready(function () {
 
   $('#userDiv').on('click', '.deleteBtn', function () {
     if (!confirm('Delete this user?')) return;
-    const id = $(this).closest('tr').data('id');
-    $.get(`api/crud_user_api.php?action=delete&code=${id}`, function () {
+    const id = $(this).closest('tr').attr('data-id');
+    $.get(`api/crud_user_api.php?action=delete&code=${encodeURIComponent(id)}`, function () {
       loadUsers();
     });
   });
 
   $('#userDiv').on('click', '.hideBtn', function () {
-    const id = $(this).closest('tr').data('id');
+    const id = $(this).closest('tr').attr('data-id');
     const action = $(this).text().trim();
     if (!confirm(action + ' user "' + id + '"?')) return;
     $.get('api/crud_user_api.php?action=toggle_hide&code=' + encodeURIComponent(id), function (resp) {

@@ -10,6 +10,7 @@
  */
 mysqli_report(MYSQLI_REPORT_OFF);
 session_start();
+require __DIR__ . '/require_login.php';
 include_once __DIR__ . '/../connect_db.php';
 fn_ensure_pending_qr_table($connection);
 

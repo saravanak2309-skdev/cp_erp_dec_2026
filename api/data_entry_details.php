@@ -1,6 +1,8 @@
 <?php
 session_start();
+require __DIR__ . '/require_login.php';
 include("../connect_db.php");
+$_POST = cp_sql_safe($_POST); // names and codes may contain quotes
 $result="Failed"; 
 $dt=date('Y-m-d');
 if(isset($_POST['action']))
@@ -188,7 +190,7 @@ if(isset($_POST['action']))
 		{
 			require_once '../machine_lifecycle.php';
 			ensure_machine_lifecycle($connection);
-			$sql="UPDATE machine_master SET retired_at=COALESCE(retired_at, NOW()) where machine_code='".mysqli_real_escape_string($connection, $_POST['code'])."'";
+			$sql="UPDATE machine_master SET retired_at=COALESCE(retired_at, NOW()) where machine_code='".$_POST['code']."'";
 			mysqli_query($connection,$sql); 
 			$result = "success";
 		}

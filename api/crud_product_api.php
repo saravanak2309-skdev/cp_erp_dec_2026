@@ -1,4 +1,6 @@
 <?php
+session_start();
+require __DIR__ . '/require_login.php';
 include '../connect_db.php';
  
 if(isset($_POST['action']))

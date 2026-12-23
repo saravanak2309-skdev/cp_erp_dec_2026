@@ -1,4 +1,6 @@
 <?php
+session_start();
+require __DIR__ . '/require_login.php';
 include '../connect_db.php';
 require_once '../machine_lifecycle.php';
 ensure_machine_lifecycle($connection);
@@ -16,7 +18,7 @@ if ($action == 'read') {
     echo json_encode($data);
 }
 elseif ($action == 'create') {
-    $data = json_decode(file_get_contents('php://input'), true);
+    $data = cp_sql_safe(json_decode(file_get_contents('php://input'), true));
 	$error=false;
 	$sql="SELECT * from machine_master where machine_code='".$data['machine_code']."'";	 
 	if($query=mysqli_query($connection,$sql))
@@ -35,7 +37,7 @@ elseif ($action == 'create') {
 	 
 }
 elseif ($action == 'update') {
-	$data = json_decode(file_get_contents('php://input'), true);
+	$data = cp_sql_safe(json_decode(file_get_contents('php://input'), true));
 
 	$sql="UPDATE machine_master SET  machine_name='".$data['machine_name']."', machine_desc='".$data['machine_desc']."', counter_reading='".$data['counter_reading']."', counter_on_dt='".date("Y-m-d", strtotime($data['counter_on_dt']))."' WHERE machine_code='".$data['machine_code']."'" ; 
 	mysqli_query($connection,$sql);
@@ -52,7 +54,8 @@ elseif ($action == 'delete') {
     echo json_encode(['status'=>'ok']);
 }
 elseif ($action == 'editrow') {
-	$id = $_GET['code'];
+	$id = cp_sql_safe($_GET['code']);
+	$data = [];
 	$stmt = $connection->query("SELECT * FROM machine_master where machine_code='".$id."'");
      while ($row = $stmt->fetch_assoc()) {
         

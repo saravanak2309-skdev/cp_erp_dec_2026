@@ -116,7 +116,9 @@ div.dt-container div.dt-length label {
 					</div>
 				</div>
 				<div class="col-md-6" id="qr_close_panel" style="display:none;text-align:center;border:1px solid #ddd;border-radius:6px;padding:8px;">
+					<div id="qr_close_kind"></div>
 					<div id="qr_close_code" style="min-height:60px;"></div>
+					<button type="button" id="markClosePaidBtn" class="btn btn-sm btn-success my-1" onclick="fnMarkClosePaid(this)" style="display:none;">Mark as Paid</button>
 					<div id="qr_close_waiting" style="display:none;color:#555;font-size:12px;">
 						<div style="display:inline-block;width:14px;height:14px;border:2px solid #ccc;border-top-color:#D73D32;border-radius:50%;animation:qr-spin 0.8s linear infinite;vertical-align:middle;margin-right:4px;"></div>
 						Waiting for UPI payment...
@@ -238,6 +240,7 @@ function fnCloseJCPopUp(pJobCardNo,pCustType)
 	$('#qr_close_success').hide();
 	$('#qr_close_failed').hide();
 	_closeStopPolling();
+	_closeSetShown(null);
 	_closePaymentStatus = null;
 
 	$('#holdForQrBtn').hide();
@@ -258,7 +261,7 @@ function fnCloseJCPopUp(pJobCardNo,pCustType)
 				$('#jobcard_date_txt').val(json["jobcard_date"]);
 				$('#cust_type_txt').val(json["customer_type"]);
 				 
-				var  remaining_balance_txt = parseFloat(json["approximate_amount"])-(parseFloat(json["advance_gpay"]) + parseFloat(json["advance_cash"]));
+				var  remaining_balance_txt = (parseFloat(json["approximate_amount"]) || 0) - (parseFloat(json["advance_gpay"]) || 0) - (parseFloat(json["advance_cash"]) || 0);
 				$('#remaining_balance_txt').val(remaining_balance_txt);
 				
 				if(pCustType == 'Credit')
@@ -478,9 +481,9 @@ function fnCloseJobCard()
 			  "machine_spillage_details": JSON.stringify(machineUsageSpilageArr)
 		},
 		success: function (response) {
-			if(response != "Failed")
+			if(response.trim() === "Success")
 			{ 
-				toastr.success('Successfully closed Job Card' );
+				toastr.success('Job Card ' + jobcard_no + ' closed.');
 				$('#jobcardCloseModal').modal('hide');
 				fnLoadJCTable();
 			}
@@ -548,6 +551,30 @@ function fnBalPayModeChange() {
 	}
 }
 
+var _closeQrShown = null; // { kind, amount } of the QR on screen
+function _closeSetShown(kind, amount) {
+	_closeQrShown = kind ? { kind: kind, amount: amount } : null;
+	$('#qr_close_kind').html(cpQrBadge(kind));
+	$('#markClosePaidBtn').toggle(!!kind);
+}
+function _closePaid() {
+	_closeStopPolling();
+	_closePaymentStatus = 'SUCCESS';
+	$('#holdForQrBtn, #qr_close_waiting, #qr_close_failed, #markClosePaidBtn').hide();
+	$('#qr_close_success').show();
+	$('#qr_close_code').html('<div style="background:#27ae60;color:#fff;font-size:11px;font-weight:bold;border-radius:6px;padding:8px;text-align:center;">&#10003;<br>PAID</div>');
+}
+function fnMarkClosePaid(button) {
+	if (!_closeQrShown) return;
+	var shown = _closeQrShown, jobcard = $('#jobcard_no_txt').val();
+	cpMarkQrPaid({ extId: _closeCurrentExtId, jobcard: jobcard, amount: shown.amount, source: 'SQ', button: button,
+		done: function () {
+			if (_closeQrShown !== shown || _closePaymentStatus === 'SUCCESS') return;
+			_closePaid();
+			toastr.success('Payment received for Job Card ' + jobcard + '.');
+		} });
+}
+
 function fnRetryCloseQR() { fnGenerateCloseQR(fnCalcAmtToPay()); }
 
 function fnGenerateCloseQR(amount) {
@@ -555,6 +582,7 @@ function fnGenerateCloseQR(amount) {
 	_closeStopPolling();
 	_closePaymentStatus = null;
 	_closeCurrentExtId = null;
+	_closeSetShown(null);
 	$('#holdForQrBtn').hide();   // hide until QR is ready
 	$('#qr_close_code').html('<div style="font-size:10px;color:#888;padding:6px;">Loading...</div>');
 	$('#qr_close_waiting').hide();
@@ -562,20 +590,14 @@ function fnGenerateCloseQR(amount) {
 	$('#qr_close_failed').hide();
 
 	function showFallbackQR() {
-		var pdfUrl = 'img/qrcode.pdf';
-		$('#qr_close_code').empty().append($('<object>', {
-			data: pdfUrl + '#toolbar=0&navpanes=0&view=Fit',
-			type: 'application/pdf',
-			'aria-label': 'Fallback UPI payment QR',
-			width: 130,
-			height: 160,
-			style: 'max-width:100%;background:#fff;'
-		})).append($('<a>', {
-			href: pdfUrl, target: '_blank', rel: 'noopener',
-			text: 'Open QR PDF'
-		})).append($('<div>').text(
-			'Fallback QR · ₹' + amount.toFixed(2) + ' · Verify payment manually.'
-		));
+		requestManualQr(isCurrentRequest, function () {
+			$('#qr_close_code').empty().append(cpManualQrView(200, 285),
+				$('<div>').text('Pay ₹' + amount.toFixed(2) + ', then check the bank app and click Mark as Paid.'));
+			_closeSetShown('MANUAL', amount);
+		}, function (message) {
+			$('#qr_close_code').text('QR unavailable');
+			toastr.warning(message);
+		});
 	}
 
 	var qrTarget = document.getElementById('qr_close_code');
@@ -587,15 +609,14 @@ function fnGenerateCloseQR(amount) {
     $.ajax({
 		url: 'api/canara_qr_generate.php',
 		type: 'POST',
-		data: { amount: amount.toFixed(2), jobcard_no: $('#jobcard_no_txt').val() },
+		timeout: 30000,
+		data: { amount: amount.toFixed(2), jobcard_no: $('#jobcard_no_txt').val(), payment_source: 'SQ' },
 		dataType: 'json',
 		success: function(res) {
             if (!isCurrentRequest()) return;
 			if (!res || !res.success || !res.qr_string || !res.transaction_id) {
 				if (res && res.already_paid) {
-					_closePaymentStatus = 'SUCCESS';
-					$('#qr_close_code').html('<div style="background:#27ae60;color:#fff;font-size:11px;font-weight:bold;border-radius:6px;padding:8px;text-align:center;">&#10003;<br>PAID</div>');
-					$('#qr_close_success').show();
+					_closePaid();
 					toastr.info(res.error);
 				} else {
 					showFallbackQR();
@@ -609,17 +630,18 @@ function fnGenerateCloseQR(amount) {
 				colorDark: "#000000", colorLight: "#ffffff",
 				correctLevel: QRCode.CorrectLevel.M
 			});
+			_closeSetShown('BANK', amount);
 			$('#holdForQrBtn').show();   // QR is ready — allow parking
 			$('#qr_close_waiting').show();
 
 			var panel = document.getElementById('qr_close_code');
-            var busy = false, failures = 0;
+            var busy = false, failures = 0, late = false, tick = 0;
             var timer = _closePollingTimer = setInterval(function() {
                 if (!panel.isConnected || timer !== _closePollingTimer || _closeCurrentExtId !== res.transaction_id) {
                     clearInterval(timer);
                     return;
                 }
-                if (busy) return;
+                if (busy || (late && ++tick % 7)) return;
                 busy = true;
 				$.ajax({
                     url: 'api/canara_qr_status.php', dataType: 'json', cache: false, timeout: 70000,
@@ -629,14 +651,8 @@ function fnGenerateCloseQR(amount) {
                     if (!panel.isConnected || timer !== _closePollingTimer || _closeCurrentExtId !== res.transaction_id) return;
                     failures = sr.status === 'FAILED' ? failures + 1 : 0;
 					if (sr.status === 'SUCCESS') {
-						_closeStopPolling();
-                        $('#holdForQrBtn').hide();
-                        _closePaymentStatus = 'SUCCESS';
-						$('#qr_close_waiting').hide();
-						$('#qr_close_failed').hide();
-						$('#qr_close_success').show();
-						$('#qr_close_code').html('<div style="background:#27ae60;color:#fff;font-size:11px;font-weight:bold;border-radius:6px;padding:8px;text-align:center;">&#10003;<br>PAID</div>');
-						toastr.success("UPI payment received!");
+						_closePaid();
+						toastr.success('Payment received for Job Card ' + $('#jobcard_no_txt').val() + '.');
 					} else if (failures === 5) {
                         // Keep checking in case the bank subsequently confirms the payment.
 						_closePaymentStatus = 'FAILED';
@@ -649,10 +665,9 @@ function fnGenerateCloseQR(amount) {
 
 			_closeExpiryTimer = setTimeout(function() {
                 if (panel.isConnected && timer === _closePollingTimer && _closeCurrentExtId === res.transaction_id) {
-					_closeStopPolling();
-					if ($('#qr_close_success').is(':hidden')) {
-						$('#qr_close_waiting').hide(); $('#qr_close_failed').show();
-					}
+					// The bank can report a payment later than this: keep asking, every 20 s or so
+					late = true;
+					$('#qr_close_waiting').hide(); $('#qr_close_failed').show();
 				}
 			}, 300000);
 		},

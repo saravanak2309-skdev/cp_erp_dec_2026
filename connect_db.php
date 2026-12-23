@@ -49,6 +49,13 @@ function ind_money($num, $decimals = 2, $rupee = true) {
 	return $result;
 }
 
+/** Text (or a whole form) made safe to place between quotes in SQL, so names like D'Souza can be saved. */
+function cp_sql_safe($value)
+{
+	global $connection;
+	if (is_array($value)) return array_map('cp_sql_safe', $value);
+	return is_string($value) ? mysqli_real_escape_string($connection, $value) : $value;
+}
 function get_customer_balance($pAchead_txt)
 {
 	global $connection;
@@ -223,6 +230,14 @@ function fn_ensure_pending_qr_table($connection) {
 }
 
 function fn_convert_jc_to_sq($connection, $params, $user_name) {
+    // The bank check and a staff member can both close the same Job Card at the same moment.
+    mysqli_query($connection, "SELECT GET_LOCK('cp_convert_jc_to_sq', 15)");
+    $result = fn_convert_jc_to_sq_unlocked($connection, $params, $user_name);
+    mysqli_query($connection, "SELECT RELEASE_LOCK('cp_convert_jc_to_sq')");
+    return $result;
+}
+
+function fn_convert_jc_to_sq_unlocked($connection, $params, $user_name) {
     $jcnos          = $params['jcnos'];
     $approx_amount  = floatval($params['approximate_amount']);
     $balance_cash   = floatval($params['balance_cash']);
@@ -289,7 +304,7 @@ function fn_convert_jc_to_sq($connection, $params, $user_name) {
         $cq = mysqli_query($connection,
             "SELECT customer_code FROM jobcard_master WHERE jobcard_no IN ($jcnos) LIMIT 1");
         $customer_code = '';
-        if ($cq && $cr = mysqli_fetch_array($cq)) $customer_code = $cr['customer_code'];
+        if ($cq && $cr = mysqli_fetch_array($cq)) $customer_code = cp_sql_safe($cr['customer_code'] ?? '');
         if ($customer_code !== '') {
             $prev_balance = get_customer_balance($customer_code);
             if ($prev_balance != 0)

@@ -367,6 +367,24 @@ function cb_unique_ext_id($connection) {
 }
 
 // ─── DB helpers ─────────────────────────────────────────────────────────────
+/**
+ * An advance saved as "Awaiting Payment" becomes Paid, with its ledger entry, once its QR is paid.
+ * Safe to call again: only the call that changes the status posts the entry.
+ */
+function cb_settle_advance($connection, $ext_id) {
+    $safe = mysqli_real_escape_string($connection, $ext_id);
+    $res  = mysqli_query($connection,
+        "SELECT * FROM advance_payment_master WHERE ext_transaction_id='$safe' AND qr_payment_status='PENDING' LIMIT 1");
+    if (!$res || !($adv = mysqli_fetch_assoc($res))) return;
+    $id = intval($adv['advance_id']);
+    mysqli_query($connection,
+        "UPDATE advance_payment_master SET qr_payment_status='PAID' WHERE advance_id=$id AND qr_payment_status='PENDING'");
+    if (mysqli_affected_rows($connection) !== 1) return;
+    post_journal_single_entry($adv['advance_date'], 'SB',
+        'Advance GPay (no JC) - ' . cp_sql_safe($adv['customer_name']) . ' / ' . $adv['customer_mobile'],
+        floatval($adv['amount']), 'ADV_' . $id);
+}
+
 function cb_ensure_table($connection) {
     // Suppress PHP 8.1+ mysqli exceptions for DDL statements
     mysqli_report(MYSQLI_REPORT_OFF);

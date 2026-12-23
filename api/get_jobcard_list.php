@@ -5,61 +5,30 @@
  */
 
 session_start();
-session_write_close(); // Release the session before running the query.
+require __DIR__ . '/require_login.php';
 include_once "../connect_db.php";
+require_once __DIR__ . '/list_filters.php';
 
 $result=""; 
 
 $dt_range     = $_POST['dt'] ?? '';
 $status_txt   = $_POST["status_txt"] ?? 'all';
 
-if ($status_txt == "void")
-    $sql = "SELECT * FROM jobcard_master where void_job_card=1";
-elseif ($status_txt != "all")
-    $sql = "SELECT * FROM jobcard_master where job_card_closed=" . $status_txt . " and (void_job_card=0 or void_job_card is null)";
-else
-    $sql = "SELECT * FROM jobcard_master where 1";
-
-if (strpos($dt_range, "~") === False)
-{
-    $dt    = date("Y-m-d", strtotime($_POST['dt']));
-    $sql  .= " and jobcard_date >='" . $dt . "'";
-}
-else
-{
-    $dt_ary = explode("~", $_POST["dt"]);
-    $sql   .= " and jobcard_date between '"
-            . date("Y-m-d", strtotime($dt_ary[0])) . "' and '"
-            . date("Y-m-d", strtotime($dt_ary[1])) . "' ";
-}
-
 $customer_code_txt = $_POST["customer_code_txt"] ?? 'all';
-if ($customer_code_txt != "all")
-{
-    if ($customer_code_txt == "walkin")
-        $sql .= " and customer_type='WalkIn'";
-    elseif ($customer_code_txt == "general")
-        $sql .= " and customer_type='General'";
-    else
-        $sql .= " and customer_code='" . $customer_code_txt . "'";
-}
+$pay_mode_txt      = $_POST["pay_mode_txt"] ?? 'all';
+$sess_user_type    = $_SESSION['user_type'] ?? '';
 
-$user_name_txt = $_POST["user_name_txt"] ?? 'all';
-$sess_user_type = $_SESSION['user_type'] ?? '';
-$sess_user_name = $_SESSION['user_name'] ?? '';
-if ($sess_user_type != "ADMIN" && $sess_user_type != "SUPERADMIN") {
-    $sql .= " and created_by='" . mysqli_real_escape_string($connection, $sess_user_name) . "'";
+$sql = "SELECT * FROM jobcard_master WHERE " . cp_filter_user_sql($connection, $_POST["user_name_txt"] ?? 'all');
+if ($dt_range == "ALL_OPEN_JC") {
+    $sql .= " and job_card_closed=0"; // every open job card, whatever its date
 } else {
-    if ($user_name_txt != "all")
-        $sql .= " and created_by='" . $_POST["user_name_txt"] . "'";
-    else
-        $sql .= " and created_by NOT IN (SELECT user_name FROM user_master WHERE is_hidden=1)";
+    [$from, $to] = cp_filter_dates($dt_range);
+    $sql .= " and jobcard_date between '$from' and '$to'";
+    if ($status_txt == "void")
+        $sql .= " and void_job_card=1";
+    elseif ($status_txt === "0" || $status_txt === "1")
+        $sql .= " and job_card_closed=" . $status_txt . " and (void_job_card=0 or void_job_card is null)";
 }
-
-$pay_mode_txt = $_POST["pay_mode_txt"] ?? 'all';
-
-if ($dt_range == "ALL_OPEN_JC")
-    $sql = "SELECT * FROM jobcard_master where job_card_closed=0 and created_by='" . mysqli_real_escape_string($connection, $user_name_txt) . "';";
 
 $sql = rtrim(trim($sql), ';');
 $sql = "SELECT jm_sub.*, IF(pqc.id IS NOT NULL, 1, 0) AS is_qr_pending,
@@ -72,7 +41,10 @@ $sql = "SELECT jm_sub.*, IF(pqc.id IS NOT NULL, 1, 0) AS is_qr_pending,
                OR FIND_IN_SET(jm_sub.jobcard_no, COALESCE(pqc.jobcard_nos, ''))
            )";
 
-$stmt   = $connection->query($sql);
+$rows = [];
+if ($stmt = $connection->query($sql)) $rows = $stmt->fetch_all(MYSQLI_ASSOC);
+$qr_kinds = cp_qr_kinds($connection, array_column($rows, 'jobcard_no'));
+$sq_map = cp_quotes_by_jobcard($connection, array_column(array_filter($rows, fn($r) => $r['job_card_closed'] == 1), 'jobcard_no'));
 $result = "";
 
 // ── CSS only (no script here — script lives in dashboard.php) ──────────────
@@ -196,7 +168,7 @@ $result .= '<tr style="background:#334155;">
 </tr>';
 $result .= '</thead><tbody>';
 $sno = 0;
-while ($row = $stmt->fetch_assoc())
+foreach ($rows as $row)
 {
     $td_str       = "<td style='text-align:center;'>";
     $highlightCSS = "";
@@ -214,16 +186,14 @@ while ($row = $stmt->fetch_assoc())
         $row_style = ' style="background-color:#dcfce7;"';
     }
 
-    $Paymode = "";
-    if ($row["advance_cash"] > 0)  { if ($Paymode != "") $Paymode .= ","; $Paymode  = "Cash"; }
-    if ($row["advance_gpay"] > 0)  { if ($Paymode != "") $Paymode .= ","; $Paymode .= "Online"; }
-    if ($row["customer_code"] != "") { if ($Paymode != "") $Paymode .= ","; $Paymode .= "Credit"; }
-
-    $valid_customer = 1;
-    if ($pay_mode_txt != "all") {
-        if (strpos(strtoupper($Paymode), strtoupper($pay_mode_txt)) === False)
-            $valid_customer = 0;
-    }
+    $modes = array_keys(array_filter([
+        'Cash'   => $row["advance_cash"] > 0,
+        'Online' => $row["advance_gpay"] > 0,
+        'Credit' => $row["customer_code"] != "",
+    ]));
+    $Paymode = implode(",", $modes);
+    $valid_customer = cp_filter_customer($customer_code_txt, $customer_type, $row["customer_code"])
+                   && cp_filter_paymode($pay_mode_txt, $modes);
 
     if ($valid_customer)
     {
@@ -238,8 +208,8 @@ while ($row = $stmt->fetch_assoc())
                 $customer_name .= " - " . $customer_mobile_no;
         }
 
-        $raw_customer_name   = addslashes($row["customer_name"]);
-        $raw_customer_mobile = addslashes($row["customer_mobile_no"]);
+        $raw_customer_name   = cp_js_attr($row["customer_name"]);
+        $raw_customer_mobile = cp_js_attr($row["customer_mobile_no"]);
 
         $sno++;
         $jc_status = '';
@@ -256,7 +226,7 @@ while ($row = $stmt->fetch_assoc())
         // QR badge
         $qr_pending_badge = '';
         if (!empty($row['is_qr_pending']) && $row['job_card_closed'] == 0) {
-            $qr_pending_badge = '<br><span style="display:inline-block;background:#ff9800;color:#000;'
+            $qr_pending_badge = '<br><span class="cp-awaiting-qr" style="display:inline-block;background:#ff9800;color:#000;'
                               . 'border-radius:4px;padding:1px 6px;font-size:0.68rem;font-weight:600;">'
                               . '⏳ Awaiting Payment</span>';
         }
@@ -283,22 +253,23 @@ while ($row = $stmt->fetch_assoc())
                      . '<input type="checkbox" class="form-check-input select_jcs"'
                      . ' value="' . $row["jobcard_no"] . '"'
                      . ' customer_type="' . $row["customer_type"] . '"'
-                     . ' customer_name="' . $row["customer_name"] . '"'
+                     . ' customer_name="' . htmlspecialchars($row["customer_name"] ?? '', ENT_QUOTES) . '"'
                      . ' job_completed="' . $row["job_work_completed"] . '"/> '
                      . '<strong style="font-size:0.88rem;color:#1565c0;">' . $row["jobcard_no"] . '</strong>'
                      . $qr_pending_badge . $status_badge . '</td>';
         else
             $result .= '<td ' . $highlightCSS . ' style="text-align:center;">'
                      . '<strong style="font-size:0.88rem;color:#1565c0;">' . $row["jobcard_no"] . '</strong>'
+                     . (isset($sq_map[(int)$row["jobcard_no"]]) ? '<br><small style="font-weight:700;color:#475569;">SQ ' . $sq_map[(int)$row["jobcard_no"]]['quotation_no'] . '</small>' : '')
                      . $status_badge . '</td>';
 
         $result .= '<td style="text-align:center;white-space:nowrap;">' . date("d-m-Y", strtotime($row["jobcard_date"])) . '</td>';
-        $result .= '<td ' . $highlightCSS . ' style="font-weight:600;font-size:0.85rem;text-align:center;">' . $customer_name . '</td>';
+        $result .= '<td ' . $highlightCSS . ' style="font-weight:600;font-size:0.85rem;text-align:center;">' . htmlspecialchars($customer_name ?? '') . '</td>';
         $result .= $td_str . $row["created_by"] . '</td>';
         $result .= $td_str . date("h:i:s", strtotime($row["created_dt_tm"])) . '</td>';
         $result .= $td_str . '<span style="font-weight:700;font-size:0.88rem;">' . $row["approximate_amount"] . '</span></td>';
         $result .= $td_str . '<span style="font-weight:700;font-size:0.88rem;color:#198754;">' . $row["advance_amount"] . '</span></td>';
-        $result .= $td_str . $Paymode . '</td>';
+        $result .= $td_str . $Paymode . (isset($qr_kinds[(int)$row["jobcard_no"]]) ? '<br>' . cp_qr_badge($qr_kinds[(int)$row["jobcard_no"]]) : '') . '</td>';
 
         $highlightCSS2 = "";
         if ($customer_type == "Credit") $highlightCSS2 = ' class="highlight"';
@@ -333,7 +304,7 @@ while ($row = $stmt->fetch_assoc())
                              . '<span class="material-icons-round" style="font-size:15px;">pending</span> In Progress</button>';
                 } else {
                     $result .= '<button class="dm-prog" onclick="fnDesignUploadPopUp('
-                             . $jcno . ',\'' . $raw_customer_name . '\',\'' . $raw_customer_mobile . '\')">'
+                             . $jcno . ',' . $raw_customer_name . ',' . $raw_customer_mobile . ')">'
                              . '<span class="material-icons-round" style="font-size:15px;">pending</span> In Progress</button>';
                 }
             }
@@ -377,7 +348,7 @@ while ($row = $stmt->fetch_assoc())
                     $result .= '<button type="button" class="btn btn-warning btn-sm m-1" onclick="fnCompletePopUp(' . $jcno . ')">In Progress</button>';
                 } else {
                     $result .= '<button type="button" class="btn btn-warning btn-sm m-1" onclick="fnDesignUploadPopUp('
-                             . $jcno . ',\'' . $raw_customer_name . '\',\'' . $raw_customer_mobile . '\')">In Progress</button>';
+                             . $jcno . ',' . $raw_customer_name . ',' . $raw_customer_mobile . ')">In Progress</button>';
                 }
             }
 

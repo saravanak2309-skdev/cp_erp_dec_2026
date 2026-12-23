@@ -5,49 +5,23 @@
  */
 
 session_start();
-session_write_close(); // Release the session before running the query.
+require __DIR__ . '/require_login.php';
 include_once "../connect_db.php";
+require_once __DIR__ . '/list_filters.php';
 
-$dt_range = $_POST['dt'] ?? '';
 $customer_code_txt = $_POST["customer_code_txt"] ?? 'all';
-$user_name_txt     = $_POST["user_name_txt"]     ?? 'all';
 $pay_mode_txt      = $_POST["pay_mode_txt"]      ?? 'all';
+$sess_user_type    = $_SESSION['user_type'] ?? '';
+[$from, $to]       = cp_filter_dates($_POST['dt'] ?? '');
 
-/* ── Build base SQL ─────────────────────────────────────────── */
-$sql = "SELECT * FROM sales_invoice_master WHERE 1";
-
-$sess_user_type = $_SESSION['user_type'] ?? '';
-$sess_user_name = $_SESSION['user_name'] ?? '';
-if ($sess_user_type == "OPERATOR") {
-    $dt2 = date("Y-m-d");
-    $dt1 = date('Y-m-d', strtotime($dt2 . ' - 2 days'));
-    $sql .= " AND created_by='" . $connection->real_escape_string($sess_user_name) . "'"
-          . " AND invoice_dt_tm BETWEEN '" . $dt1 . " 00:00:00' AND '" . $dt2 . " 23:59:59'";
-} elseif (strpos($dt_range, "~") === false) {
-    /* Single date — datepicker gives DD-MM-YYYY */
-    $d = DateTime::createFromFormat('d-m-Y', trim($dt_range));
-    if ($d) {
-        $sql .= " AND DATE(invoice_dt_tm) = '" . $d->format('Y-m-d') . "'";
-    }
-} else {
-    /* Date range DD-MM-YYYY~DD-MM-YYYY */
-    $dt_ary = explode("~", $dt_range);
-    $d_from = DateTime::createFromFormat('d-m-Y', trim($dt_ary[0]));
-    $d_to   = DateTime::createFromFormat('d-m-Y', trim($dt_ary[1]));
-    if ($d_from && $d_to) {
-        $from_dt = $d_from->format('Y-m-d');
-        $to_dt   = $d_to->format('Y-m-d');
-        $sql .= " AND invoice_dt_tm BETWEEN '" . $from_dt . " 00:00:00' AND '" . $to_dt . " 23:59:59'";
-    }
+$rows = $quotes = [];
+if ($stmt = $connection->query("SELECT * FROM sales_invoice_master WHERE invoice_dt_tm BETWEEN '$from 00:00:00' AND '$to 23:59:59' AND "
+        . cp_filter_user_sql($connection, $_POST["user_name_txt"] ?? 'all'))) $rows = $stmt->fetch_all(MYSQLI_ASSOC);
+if ($all_sq = implode(',', cp_int_list(implode(',', array_column($rows, 'sale_quotation_nos'))))) {
+    $sq_qry = $connection->query("SELECT * FROM sales_quotation_master WHERE quotation_no IN ($all_sq)");
+    while ($sq_qry && $q = $sq_qry->fetch_assoc()) $quotes[$q['quotation_no']] = $q;
 }
-
-if ($user_name_txt != "all") {
-    $sql .= " AND created_by='" . $connection->real_escape_string($user_name_txt) . "'";
-} else {
-    $sql .= " AND created_by NOT IN (SELECT user_name FROM user_master WHERE is_hidden=1)";
-}
-
-$stmt = $connection->query($sql);
+$cards = cp_jobcards($connection, array_column($quotes, 'jobcard_nos'));
 
 /* ── CSS only (script lives in dashboard.php — reuses .jc-action-wrap / .jc-dot-btn / .jc-drop-menu) ──────────────*/
 $result  = '
@@ -149,6 +123,7 @@ $result .= '<tr style="background:#1e293b;">
     <th '.$th.'>INV NO</th>
     <th '.$th.' style="color:#fff;font-weight:800;text-transform:uppercase;font-size:0.78rem;letter-spacing:0.5px;white-space:nowrap;">DATE</th>
     <th '.$th.'>SQ NOS</th>
+    <th '.$th.'>JC NOS</th>
     <th '.$th.'>CUSTOMER</th>
     <th '.$th.'>AMOUNT</th>
     <th '.$th.'>PAYMODE</th>
@@ -165,11 +140,12 @@ $result .= '<tr style="background:#334155;">
     <th style="padding:4px;"></th>
     <th style="padding:4px;"></th>
     <th style="padding:4px;"></th>
+    <th style="padding:4px;"></th>
 </tr>';
 $result .= '</thead><tbody>';
 $si_sno = 0;
 
-while ($row = $stmt->fetch_assoc()) {
+foreach ($rows as $row) {
 
     /* ── Reset per-row variables ── */
     $jcnos            = "";
@@ -188,68 +164,29 @@ while ($row = $stmt->fetch_assoc()) {
     $valid_customer   = 1; // must initialise BEFORE any filtering below
 
     /* ── Resolve SQ → JC chain ── */
+    $modes = [];
+    $jc_list = [];
     if (!empty($sq_nos)) {
-        $sq_det_sql = "SELECT * FROM sales_quotation_master WHERE quotation_no IN (" . $sq_nos . ");";
-        $pay_cash   = 0;
-        $pay_online = 0;
-        $pay_credit = 0;
-
-        if ($sq_det_qry = mysqli_query($connection, $sq_det_sql)) {
-            while ($sq_det_row = mysqli_fetch_array($sq_det_qry)) {
-                if ($jcnos != "") $jcnos .= ",";
-                $jcnos .= $sq_det_row["jobcard_nos"];
-
-                // Accumulate across ALL SQ rows — don't reset each iteration
-                if ($sq_det_row["balance_cash"]            > 0) $pay_cash   = 1;
-                if ($sq_det_row["balance_gpay"]            > 0) $pay_online = 1;
-                if ($sq_det_row["balance_received_total"] == 0) $pay_credit = 1;
+        foreach (cp_int_list($sq_nos) as $sq_no) {
+            if (!isset($quotes[$sq_no])) continue;
+            $sq_jcs   = cp_int_list($quotes[$sq_no]['jobcard_nos']);
+            $jc_list  = array_merge($jc_list, $sq_jcs);
+            $sq_cards = array_values(array_intersect_key($cards, array_flip($sq_jcs)));
+            $modes    = array_unique(array_merge($modes, cp_quote_paymodes($quotes[$sq_no], $sq_cards)));
+            if ($customer_type === '' && $sq_cards) {
+                $customer_type = $sq_cards[0]["customer_type"] ?? '';
+                $customer_code = $sq_cards[0]["customer_code"] ?? '';
+                $customer_name = $sq_cards[0]["customer_name"] ?? '';
             }
         }
-
-        $modes = [];
-        if ($pay_cash)   $modes[] = "Cash";
-        if ($pay_online) $modes[] = "Online";
-        if ($pay_credit) $modes[] = "Credit";
+        $jcnos   = implode(',', array_unique($jc_list));
         $Paymode = implode(", ", $modes);
-
-        // Pay-mode filter
-        if ($pay_mode_txt != "all") {
-            if (stripos($Paymode, $pay_mode_txt) === false) {
-                $valid_customer = 0;
-            }
-        }
-    }
-
-    /* ── Resolve JC → customer details ── */
-    if (!empty($jcnos)) {
-        $jc_sql = "SELECT * FROM jobcard_master WHERE jobcard_no IN (" . $jcnos . ") LIMIT 1;";
-        if ($jc_qry = mysqli_query($connection, $jc_sql)) {
-            if ($jcrows = mysqli_fetch_array($jc_qry)) {
-                $customer_type      = $jcrows["customer_type"]      ?? '';
-                $customer_code      = $jcrows["customer_code"]      ?? '';
-                $customer_name      = $jcrows["customer_name"]      ?? '';
-                $customer_addr1     = $jcrows["customer_addr1"]     ?? '';
-                $customer_addr2     = $jcrows["customer_addr2"]     ?? '';
-                $customer_city      = $jcrows["customer_city"]      ?? '';
-                $customer_mobile_no = $jcrows["customer_mobile_no"] ?? '';
-                $customer_gst_no    = $jcrows["customer_gst_no"]    ?? '';
-            }
-        }
-
-        $parts = array_filter([
-            $customer_name,
-            $customer_addr1,
-            $customer_addr2,
-            $customer_city,
-            $customer_gst_no    ? "GST: "    . $customer_gst_no    : '',
-            $customer_mobile_no ? "Mobile: " . $customer_mobile_no : '',
-        ]);
-        $customer_details = implode("<br>", $parts);
-
     } elseif (!empty($si_customer_code)) {
         // Credit-only invoice (no JC chain)
         $customer_type = "Credit";
+        $customer_code = $si_customer_code;
         $Paymode       = "Credit";
+        $modes         = ["Credit"];
         $cus_sql = "SELECT customer_name FROM customer_master WHERE customer_code='"
                  . $connection->real_escape_string($si_customer_code) . "';";
         if ($cus_qry = mysqli_query($connection, $cus_sql)) {
@@ -258,21 +195,9 @@ while ($row = $stmt->fetch_assoc()) {
             }
         }
 
-        // Pay-mode filter for credit-only invoices
-        if ($pay_mode_txt != "all" && stripos($Paymode, $pay_mode_txt) === false) {
-            $valid_customer = 0;
-        }
     }
 
-    /* ── Customer filter ── */
-    if ($customer_code_txt != "all") {
-        $match = (strcasecmp($customer_code_txt, $customer_type) === 0)
-               || (strcasecmp($customer_code_txt, $customer_code) === 0);
-        if (!$match) {
-            $valid_customer = 0;
-        }
-    }
-
+    $valid_customer = cp_filter_customer($customer_code_txt, $customer_type, $customer_code) && cp_filter_paymode($pay_mode_txt, $modes);
     /* ── Render row ── */
     if ($valid_customer) {
         $si_sno++;
@@ -280,9 +205,10 @@ while ($row = $stmt->fetch_assoc()) {
 
         $result .= '<tr data-id="' . $row["invoice_no"] . '">';
         $result .= '<td style="text-align:center;font-weight:600;font-size:0.82rem;">' . $si_sno . '</td>';
-        $result .= '<td><input type="checkbox" class="form-check-input select_sqs" value="' . $row["invoice_no"] . '" /> ' . $row["invoice_no"] . '</td>';
+        $result .= '<td>' . $row["invoice_no"] . '</td>';
         $result .= '<td>' . date("d-m-Y", strtotime($row["invoice_dt_tm"])) . '</td>';
-        $result .= '<td>' . htmlspecialchars($row["sale_quotation_nos"]) . '</td>';
+        $result .= '<td>' . htmlspecialchars(str_replace(',', ', ', $row["sale_quotation_nos"] ?? '')) . '</td>';
+        $result .= '<td>' . str_replace(',', ', ', $jcnos) . '</td>';
         $result .= '<td><span class="bold-customer">' . htmlspecialchars($customer_name) . '</span></td>';
         $result .= '<td><span class="bold-amount">' . htmlspecialchars($row["net_total"]) . '</span></td>';
         $result .= '<td>' . htmlspecialchars($Paymode) . '</td>';

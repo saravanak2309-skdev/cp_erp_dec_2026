@@ -1,6 +1,6 @@
 <?php
 session_start();
-session_write_close(); // Release the session before running the query.
+require __DIR__ . '/require_login.php';
 include_once '../connect_db.php';
 $result=""; 
 $pay_mode="";
@@ -48,30 +48,32 @@ if(isset($_POST['from']))
 	$result.="<style>@media print {.noPrint {    display:none;  }  .print_class{ font-size:0.7vw;}   @page{ size:a4; } }</style>";
 	if($query=mysqli_query($connection,$sql))
 	{
-		$result=$result.'<table width="100%" class="table table-bordered table-hover table-condensed table-striped " id="resultDetailTable">';
-			$result=$result.'<thead class="table-dark">';
-			$result=$result.'<tr> ';
-			$result=$result.'<th>#</th>';
+		$result.='<table width="100%" class="table table-bordered table-hover table-condensed table-striped " id="resultDetailTable">';
+			$result.='<thead class="table-dark">';
+			$result.='<tr> ';
+			$result.='<th>#</th>';
 			 
-			$result=$result.'<th>Date</th>';
-			$result=$result.'<th>Inv. No</th>';
-			$result=$result.'<th>Customer</th>';
-			$result=$result.'<th>GST.NO</th>';
-			$result=$result.'<th>User</th>';
-			$result=$result.'<th>Time</th>';
-			$result=$result.'<th>App. Amt</th>'; 
-			//$result=$result.'<th>Adv.Rcvd</th>';
-			$result=$result.'<th>Disc.</th>';
-			$result=$result.'<th>Taxable. Amt</th>';
-			$result=$result.'<th>Tax</th>';
-			//$result=$result.'<th>Bal.Rcvd</th>';
-			//$result=$result.'<th>Bal.Pending</th>'; 
+			$result.='<th>Date</th>';
+			$result.='<th>Inv. No</th>';
+			$result.='<th>SQ No</th>';
+			$result.='<th>JC No</th>';
+			$result.='<th>Customer</th>';
+			$result.='<th>GST.NO</th>';
+			$result.='<th>User</th>';
+			$result.='<th>Time</th>';
+			$result.='<th>App. Amt</th>'; 
+			//$result.='<th>Adv.Rcvd</th>';
+			$result.='<th>Disc.</th>';
+			$result.='<th>Taxable. Amt</th>';
+			$result.='<th>Tax</th>';
+			//$result.='<th>Bal.Rcvd</th>';
+			//$result.='<th>Bal.Pending</th>'; 
 			
-			$result=$result.'<th>Net</th>';
-			$result=$result.'<th>Paymode</th>';
-			$result=$result.'</tr>';
-			$result=$result.'</thead>';
-			$result=$result.'<tbody>';
+			$result.='<th>Net</th>';
+			$result.='<th>Paymode</th>';
+			$result.='</tr>';
+			$result.='</thead>';
+			$result.='<tbody>';
 			$i=1;
 		if(mysqli_num_rows($query)>0)
 		{ 
@@ -135,7 +137,7 @@ if(isset($_POST['from']))
 						$customer_type="Credit";
 						$customer_code=$si_customer_code;
 						add_payment_mode("credit");
-						$cus_sql="select * from customer_master where customer_code='".$si_customer_code."';";
+						$cus_sql="select * from customer_master where customer_code='".mysqli_real_escape_string($connection,$si_customer_code)."';";
 						if($cus_qry=mysqli_query($connection,$cus_sql))
 						{
 							if($cus_row=mysqli_fetch_array($cus_qry))
@@ -150,7 +152,7 @@ if(isset($_POST['from']))
 						if($customer_code_txt!="walkin" && $customer_code_txt!="general")
 						{
 						if($customer_code==NULL)$customer_code="~";
-						if(strtoupper($customer_code_txt)!=strtoupper($customer_code)) $skipthis=1;
+						if(strcasecmp(trim($customer_code_txt),trim($customer_code))!==0) $skipthis=1;
 						}
 						else
 						{
@@ -192,12 +194,13 @@ if(isset($_POST['from']))
 								}
 							}
 							}
-                    $result=$result.'<tr>';
-					$result=$result.'<td align="center">'.$i.'</td>';					
-					$result=$result.'<td style="white-space: nowrap;">'.date("d-m-Y", strtotime($row["invoice_dt_tm"])).'</td>';
+                    $result.='<tr>';
+					$result.='<td align="center">'.$i.'</td>';					
+					$result.='<td style="white-space: nowrap;">'.date("d-m-Y", strtotime($row["invoice_dt_tm"])).'</td>';
 					$JC_Nos=rtrim($JC_Nos,",");
                     if ($JC_Nos !== '') $matchedJobs[] = $JC_Nos;
-					$result=$result.'<td align="center"><a href="javascript:void(0)" onclick="showJobCard('."'".$JC_Nos."'".','."'".$row["sale_quotation_nos"]."'".','.$row["invoice_no"].')">'.$row["invoice_no"].'</a>&nbsp;<a class="noprint" href="sale_invoice_print.php?si='.$row["invoice_no"].'" target="_blank">Print</a></td>';
+					$result.='<td align="center"><a href="javascript:void(0)" onclick="showJobCard('."'".$JC_Nos."'".','."'".$row["sale_quotation_nos"]."'".','.$row["invoice_no"].')">'.$row["invoice_no"].'</a>&nbsp;<a class="noprint" href="sale_invoice_print.php?si='.$row["invoice_no"].'" target="_blank">Print</a></td>';
+					$result.='<td>'.str_replace(',',', ',$sq_nos).'</td><td>'.str_replace(',',', ',$JC_Nos).'</td>';
 					$Invoice_Nos=$Invoice_Nos.$row["invoice_no"].',';					
 					if($customer_type=="Credit")
 					{
@@ -207,11 +210,11 @@ if(isset($_POST['from']))
 					$result.='<td';
 					if(strlen($display_name)>14) $result.=' class="print_class"';
 					$result.='>'.htmlspecialchars($display_name).'</td>';
-					$result=$result.'<td>'.$customer_GST_NO.'</td>';		
-					$result=$result.'<td>'.$row["created_by"].'</td>'; 		
+					$result.='<td>'.$customer_GST_NO.'</td>';		
+					$result.='<td>'.$row["created_by"].'</td>'; 		
 					$result.='<td align="center">'.date("h:i:s", strtotime($row["invoice_dt_tm"])).'</td>';	
 					
-					$result=$result.'<td align="right">'.ind_money($row["approximate_amount"],2).'</td>';
+					$result.='<td align="right">'.ind_money($row["approximate_amount"],2).'</td>';
 					$Sum_AppAmt = $Sum_AppAmt + $row["approximate_amount"];
 					$advance_details="";
 					$jit_cash=0.0;
@@ -264,8 +267,8 @@ if(isset($_POST['from']))
 					$Sum_Discount = $Sum_Discount+$row["discount"];
 					$taxable_value=$row["approximate_amount"]-$row["discount"];
 					
-					$result=$result.'<td align="right">'.ind_money($taxable_value,2).'</td>'; 
-					$result=$result.'<td align="right">'.ind_money($row["total_tax"],2).'</td>'; 
+					$result.='<td align="right">'.ind_money($taxable_value,2).'</td>'; 
+					$result.='<td align="right">'.ind_money($row["total_tax"],2).'</td>'; 
 					$total_tax+=$row["total_tax"];
 					//$result.='<td  class="print_class" >'.$balance_payment_details.'</td>'; 
 					$balance_pending_txt=$row["net_total"]-$total_advance-$balance_received_per_invoice;
@@ -275,17 +278,17 @@ if(isset($_POST['from']))
 					}
 					//$result.='<td  style="text-align:right;">'.ind_money($balance_pending_txt,2).'</td>'; 
 					
-					$result=$result.'<td align="right">'.ind_money($row["net_total"],2).'</td>'; 
+					$result.='<td align="right">'.ind_money($row["net_total"],2).'</td>'; 
 					$Sum_TotAmt = $Sum_TotAmt+$row["net_total"];
 					$result.='<td align="center" class="print_class">'.$pay_mode.'</td>';
-					$result=$result.'</tr>';
+					$result.='</tr>';
 					$i++;
 					}
 			  }
 			
 		}		 
-		$result=$result.'</tbody>';
-		$result=$result.'</table>';
+		$result.='</tbody>';
+		$result.='</table>';
 	} 
 	$result.='</div>';
 	$JC_Nos=implode(',', $matchedJobs);

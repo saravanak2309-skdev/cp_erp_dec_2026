@@ -1,6 +1,6 @@
 <?php
 session_start();
-session_write_close(); // Release the session before running the query.
+require __DIR__ . '/require_login.php';
 include_once '../connect_db.php';
 $result=""; 
 if(isset($_POST['from']))
@@ -29,34 +29,34 @@ if(isset($_POST['from']))
 	if($query=mysqli_query($connection,$sql))
 	{
 		$result.='<table class="table table-bordered table-hover table-condensed table-striped " id="resultDetailTable">';
-			$result=$result.'<thead class="table-dark">';
-			$result=$result.'<tr> ';
-			$result=$result.'<th>SNo</th>';
-			$result=$result.'<th>Material Code</th>';  
-			$result=$result.'<th>Material Name</th>';
-			$result=$result.'<th>Opening Qty</th>';
-			$result=$result.'<th>Opening Value</th>';
-			$result=$result.'<th>Inwards Qty</th>';
-			$result=$result.'<th>Inwards Value</th>';
-			$result=$result.'<th>Outwards Qty</th>';
-			$result=$result.'<th>Outwards Value</th>';
-			$result=$result.'<th>Wastage Qty</th>';
-			$result=$result.'<th>Wastage Value</th>';
-			$result=$result.'<th>Closing Qty</th>';
-			$result=$result.'<th>Closing Value</th>'; 
-			$result=$result.'</tr>';
-			$result=$result.'</thead>';
-			$result=$result.'<tbody>';
+			$result.='<thead class="table-dark">';
+			$result.='<tr> ';
+			$result.='<th>SNo</th>';
+			$result.='<th>Material Code</th>';  
+			$result.='<th>Material Name</th>';
+			$result.='<th>Opening Qty</th>';
+			$result.='<th>Opening Value</th>';
+			$result.='<th>Inwards Qty</th>';
+			$result.='<th>Inwards Value</th>';
+			$result.='<th>Outwards Qty</th>';
+			$result.='<th>Outwards Value</th>';
+			$result.='<th>Wastage Qty</th>';
+			$result.='<th>Wastage Value</th>';
+			$result.='<th>Closing Qty</th>';
+			$result.='<th>Closing Value</th>'; 
+			$result.='</tr>';
+			$result.='</thead>';
+			$result.='<tbody>';
 			$i=1;
 		if(mysqli_num_rows($query)>0)
 		{ 
 			 while($row=mysqli_fetch_array($query)) {
-					$result=$result.'<tr>';
-					$result=$result.'<td>'.$i.'</td>';
-					$result=$result.'<td>'.$row["material_code"].'</td>'; 
-					$result=$result.'<td>'.$row["material_name"].'</td>';
-					$result=$result.'<td>'.$row["stock_in_hand"].'</td>'; 
-					$result=$result.'<td>'.($row["stock_in_hand"] * $row["purchase_price"]).'</td>';
+					$result.='<tr>';
+					$result.='<td>'.$i.'</td>';
+					$result.='<td>'.$row["material_code"].'</td>'; 
+					$result.='<td>'.$row["material_name"].'</td>';
+					$result.='<td>'.$row["stock_in_hand"].'</td>'; 
+					$result.='<td>'.($row["stock_in_hand"] * $row["purchase_price"]).'</td>';
 					$inwards_qty=0;
 					$inwards_value=0;
 					$summary_sql="Select sum(a.qty) as inwards_qty ,sum(a.qty * a.purchase_price) as inwards_value  from purchase_details a 
@@ -96,15 +96,15 @@ if(isset($_POST['from']))
 							}
 						}
 					} 
-					$result=$result.'<td>'.$inwards_qty.'</td>'; 
-					$result=$result.'<td>'.$inwards_value.'</td>'; 
-					$result=$result.'<td>'.$outwards_qty.'</td>'; 
-					$result=$result.'<td>'.$outwards_value.'</td>'; 					
-					$result=$result.'<td>'.$wastage_qty.'</td>'; 
-					$result=$result.'<td>'.$wastage_value.'</td>'; 					
-					$result=$result.'<td>'.$closing_qty.'</td>'; 
-					$result=$result.'<td>'.$closing_value.'</td>';  
-					$result=$result.'</tr>';
+					$result.='<td>'.$inwards_qty.'</td>'; 
+					$result.='<td>'.$inwards_value.'</td>'; 
+					$result.='<td>'.$outwards_qty.'</td>'; 
+					$result.='<td>'.$outwards_value.'</td>'; 					
+					$result.='<td>'.$wastage_qty.'</td>'; 
+					$result.='<td>'.$wastage_value.'</td>'; 					
+					$result.='<td>'.$closing_qty.'</td>'; 
+					$result.='<td>'.$closing_value.'</td>';  
+					$result.='</tr>';
 					$tot_wastage_qty=$tot_wastage_qty+ $wastage_qty;
 					$tot_wastage_value=$tot_wastage_value+$wastage_value;
 					$tot_closing_qty=$tot_closing_qty+$closing_qty;
@@ -116,8 +116,8 @@ if(isset($_POST['from']))
 					$i++;
 			  }			
 		}
-		$result=$result.'</tbody>';
-		$result=$result.'</table>';
+		$result.='</tbody>';
+		$result.='</table>';
 	} 
 	$result.='</div>';
 	$result.='<div class="col-2 text-bg-light" style="border-left:1px inset #ccc;" >';

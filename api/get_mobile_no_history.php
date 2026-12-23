@@ -1,7 +1,8 @@
 <?php
 session_start();
-session_write_close(); // Release the session before running the query.
+require __DIR__ . '/require_login.php';
 include_once '../connect_db.php';
+require_once __DIR__ . '/doc_links.php';
 $result = "";
 
 $customer_mobile_no_txt = isset($_POST['customer_mobile_no_txt']) ? trim($_POST['customer_mobile_no_txt']) : '';
@@ -19,7 +20,7 @@ if ($customer_mobile_no_txt !== '' || $customer_name_txt !== '' || $filter_user 
     $conditions = [];
 
     if ($customer_mobile_no_txt !== '')
-        $conditions[] = "customer_mobile_no = '" . mysqli_real_escape_string($connection, $customer_mobile_no_txt) . "'";
+        $conditions[] = "REPLACE(customer_mobile_no,' ','') LIKE '%" . mysqli_real_escape_string($connection, str_replace(' ', '', $customer_mobile_no_txt)) . "%'";
 
     if ($customer_name_txt !== '')
         $conditions[] = "customer_name LIKE '%" . mysqli_real_escape_string($connection, $customer_name_txt) . "%'";
@@ -108,6 +109,8 @@ if ($customer_mobile_no_txt !== '' || $customer_name_txt !== '' || $filter_user 
                 }
             }
         }
+
+        $sq_map = cp_quotes_by_jobcard($connection, array_column($rows, 'jobcard_no'));
 
         $image_exts = array('jpg','jpeg','png','gif','webp','bmp','svg');
 
@@ -208,16 +211,8 @@ if ($customer_mobile_no_txt !== '' || $customer_name_txt !== '' || $filter_user 
             }
 
             // ── Sales quotation ────────────────────────────────
-            $sq_no  = '';
-            $sq_dis = '';
-            $sq_sql = "SELECT * FROM sales_quotation_master
-                       WHERE FIND_IN_SET(" . intval($row['jobcard_no']) . ", REPLACE(jobcard_nos, ' ', '')) > 0";
-            if ($sq_qry = mysqli_query($connection, $sq_sql)) {
-                if ($sq_row = mysqli_fetch_array($sq_qry)) {
-                    $sq_no  = $sq_row['quotation_no'];
-                    $sq_dis = $sq_row['discount'];
-                }
-            }
+            $sq_no  = $sq_map[$jcn]['quotation_no'] ?? '';
+            $sq_dis = $sq_map[$jcn]['discount'] ?? '';
 
             // ── Files button ───────────────────────────────────
             $files_cell = '<span class="no-files">&#8212;</span>';
