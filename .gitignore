@@ -1,0 +1,20 @@
+# Runtime logs and SQL dumps written by the app
+*.log
+sqls.txt
+theLog1.txt
+A_SQL.txt
+op_sql.txt
+jc_det.sql
+
+# Crash dumps
+*.stackdump
+
+# Bank credentials, keys and tokens (see the matching *.example.php files)
+/api/canara_secrets.php
+/canara_collect_callback/config.secrets.php
+canara_private_key.pem
+canara_tokens.json
+/canara_collect_callback/*token*.json
+
+# Customer uploads (back up separately)
+/uploads/
