@@ -165,15 +165,16 @@ if(isset($_POST['from']))
 						}
 						// ─────────────────────────────────────────────────────────────
 
+						// data-order is what the column headers sort by: dd-mm-yyyy, 12 hour times and ₹ amounts sort wrongly as text
+						$quoted_at=strtotime($row["quotation_dt_tm"]);
 						$result.='<tr>';
 						$result.='<td '.$highlightCSS.' style="text-align:center;">'.$i.'</td>';
-						$result.='<td '.$highlightCSS.' style="white-space: nowrap;">'.date("d-m-Y", strtotime($row["quotation_dt_tm"])).'</td>';
+						$result.='<td '.$highlightCSS.' data-order="'.$quoted_at.'" style="white-space: nowrap;">'.date("d-m-Y", $quoted_at).'</td>';
 						$jcnos=$row["jobcard_nos"];
-						$result.='<td '.$highlightCSS.' style="text-align:center;"><a href="javascript:void()" onclick="showJobCard('."'".$jcnos."'".','.$row["quotation_no"].')">'.$row["quotation_no"].'</a>';
+						$result.='<td '.$highlightCSS.' data-order="'.(int)$row["quotation_no"].'" style="text-align:center;"><a href="javascript:void()" onclick="showJobCard('."'".$jcnos."'".','.$row["quotation_no"].')">'.$row["quotation_no"].'</a>';
 						$result.='&nbsp;<a class="m-1 noPrint" target="_blank" href="bill_receipt.php?sq='.$row["quotation_no"].'"><span class="material-icons-round" style="font-size:16px;vertical-align:-3px;">print</span></a></td>';
-						$result.='<td '.$highlightCSS.' style="text-align:center;">'.$row["jobcard_nos"].'</td>';
+						$result.='<td '.$highlightCSS.' data-order="'.(int)$row["jobcard_nos"].'" style="text-align:center;">'.$row["jobcard_nos"].'</td>';
 						$Quotation_Nos=$Quotation_Nos.$row["quotation_no"].',';
-						$result.=$td_str;
 						if($customer_type=="Credit")
 						{
 							$total_credit+=($row["approximate_amount"]-$row["discount"]);
@@ -181,16 +182,16 @@ if(isset($_POST['from']))
 						}
 						// Show customer name; fall back to type label if name is empty
 						$display_name = ($customer_name != '') ? $customer_name : $customer_type;
-						$result.= htmlspecialchars($display_name);
+						$result.='<td '.$highlightCSS.' data-order="'.htmlspecialchars(trim($display_name)).'">'.htmlspecialchars($display_name);
 						if($customer_mobile_no != '') $result.= '<br/><small style="color:#666;">'.$customer_mobile_no.'</small>';
 						$result.='</td>';
 						// Type column (separate)
 						$result.='<td '.$highlightCSS.'>'.htmlspecialchars($customer_type).'</td>';
 						$Gst_Inv_No=$invoice_map[(int)$row['quotation_no']] ?? '';
-						$result.=$td_str.$Gst_Inv_No.'</td>'; 
+						$result.='<td '.$highlightCSS.' data-order="'.(int)$Gst_Inv_No.'">'.$Gst_Inv_No.'</td>'; 
 						$result.=$td_str.$row["created_by"].'</td>'; 
-						$result.=$td_str.date("h:i:s", strtotime($row["quotation_dt_tm"])).'</td>';
-						$result.='<td '.$highlightCSS.' style="text-align:right;">'.$row["approximate_amount"].'</td>'; 
+						$result.='<td '.$highlightCSS.' data-order="'.date("His", $quoted_at).'" style="white-space: nowrap;">'.date("h:i:s A", $quoted_at).'</td>';
+						$result.='<td '.$highlightCSS.' data-order="'.(float)$row["approximate_amount"].'" style="text-align:right;">'.$row["approximate_amount"].'</td>'; 
 						
 
 						// advance_txt = amount paid as advance = net_payable - balance_collected
@@ -206,10 +207,10 @@ if(isset($_POST['from']))
 						
 						
 						//$result.=$td_str.$advance_txt.'</td>'; 
-						$result.='<td '.$highlightCSS.' style="text-align:right;">'.ind_money($row["discount"],2).'</td>';
-						$result.='<td '.$highlightCSS.' style="text-align:right;">'.ind_money($balance_pending_txt,2).'</td>'; 
-						$result.='<td '.$highlightCSS.' style="text-align:right;">'.ind_money($advance_txt,2).'</td>'; 
-						$result.='<td '.$highlightCSS.' style="text-align:right;">'.ind_money($balance_pending_txt-$advance_txt,2).'</td>'; 
+						$result.='<td '.$highlightCSS.' data-order="'.(float)$row["discount"].'" style="text-align:right;">'.ind_money($row["discount"],2).'</td>';
+						$result.='<td '.$highlightCSS.' data-order="'.round($balance_pending_txt,2).'" style="text-align:right;">'.ind_money($balance_pending_txt,2).'</td>'; 
+						$result.='<td '.$highlightCSS.' data-order="'.round($advance_txt,2).'" style="text-align:right;">'.ind_money($advance_txt,2).'</td>'; 
+						$result.='<td '.$highlightCSS.' data-order="'.round($balance_pending_txt-$advance_txt,2).'" style="text-align:right;">'.ind_money($balance_pending_txt-$advance_txt,2).'</td>'; 
 						$Sales_DistAmt    += $row["discount"];
 						$sq_approx_total  += floatval($row["approximate_amount"]);
 						$sq_adv_total     += floatval($advance_txt); // display only — not added to totals
@@ -228,8 +229,8 @@ if(isset($_POST['from']))
 						}
 						//$result.='<td  >'.$balance_payment_details.'</td>'; 
 						//$result.=$td_str.$row["balance_received_total"].'</td>'; 
-						$result.='<td '.$highlightCSS.' style="text-align:right;">'.ind_money($balance_cash,2).'</td>'; 
-						$result.='<td '.$highlightCSS.' style="text-align:right;">'.ind_money($balance_online,2).'</td>'; 
+						$result.='<td '.$highlightCSS.' data-order="'.(float)$balance_cash.'" style="text-align:right;">'.ind_money($balance_cash,2).'</td>'; 
+						$result.='<td '.$highlightCSS.' data-order="'.(float)$balance_online.'" style="text-align:right;">'.ind_money($balance_online,2).'</td>'; 
 						//$result.='<td  style="text-align:right;">'.$balance_payment_details.'</td>'; 
 						$result.=$td_str.$pay_mode.'</td>'; 
 						$result.='</tr>';
