@@ -34,7 +34,11 @@ if ($method === 'GET' && ($_GET['view'] ?? '') === 'form') {
         <p class="text-secondary">When the bank cannot generate a QR code, staff can use the shop's fixed QR on Job Card, Job Card Closing and Advance Payment. It is marked <b>MANUAL QR</b>; staff check the bank app and click <b>Mark as Paid</b>.</p>
         <input type="hidden" name="token" value="<?= $token ?>">
         <fieldset disabled>
-            <legend class="fs-6 fw-bold">Static QR fallback for all users</legend>
+            <legend class="fs-6 fw-bold">Bank QR for all users</legend>
+            <label class="me-4"><input class="form-check-input" type="radio" name="bank_enabled" value="1" required> On</label>
+            <label><input class="form-check-input" type="radio" name="bank_enabled" value="0" required> Off</label>
+            <p class="text-secondary small mt-1">Off: new payments go straight to the manual QR. Bank QR codes already given to customers are still checked.</p>
+            <div class="fs-6 fw-bold mb-2">Manual QR (the shop's fixed QR) for all users</div>
             <label class="me-4"><input class="form-check-input" type="radio" name="enabled" value="1" required> Enable</label>
             <label><input class="form-check-input" type="radio" name="enabled" value="0" required> Disable</label>
             <div class="mt-4"><button class="btn btn-primary" type="submit">Save settings</button></div>
@@ -55,9 +59,12 @@ if ($method === 'GET' && ($_GET['view'] ?? '') === 'form') {
             url: 'api/manual_qr_settings.php', type: save ? 'POST' : 'GET',
             data: data, dataType: 'json', cache: false, timeout: 10000
         }).done(function (result) {
-            form.find('input[value="' + Number(result.enabled) + '"]').prop('checked', true);
-            status.removeClass('text-danger').text((save ? 'Saved. ' : '') +
-                'Manual QR is ' + (result.enabled ? 'enabled.' : 'disabled.'));
+            form.find('[name=enabled][value="' + Number(result.enabled) + '"]').prop('checked', true);
+            form.find('[name=bank_enabled][value="' + Number(result.bank_enabled) + '"]').prop('checked', true);
+            const none = !result.enabled && !result.bank_enabled;
+            status.toggleClass('text-danger', none).text((save ? 'Saved. ' : '') +
+                'Bank QR is ' + (result.bank_enabled ? 'on' : 'off') + '. Manual QR is ' + (result.enabled ? 'enabled.' : 'disabled.') +
+                (none ? ' Staff cannot take QR payments.' : ''));
             fields.prop('disabled', false);
         }).fail(function (xhr) {
             status.addClass('text-danger').text((xhr.responseJSON && xhr.responseJSON.error) || 'Could not confirm the setting. HTTP ' + xhr.status + '. Reopen this page to check.');
@@ -83,19 +90,25 @@ if ($method === 'POST') {
     if (!in_array($_POST['enabled'] ?? null, ['0', '1'], true)) {
         qrSettingsError(400, 'Select Enable or Disable.');
     }
+    if (!in_array($_POST['bank_enabled'] ?? '1', ['0', '1'], true)) {
+        qrSettingsError(400, 'Select On or Off for the bank QR.');
+    }
 } elseif ($method !== 'GET') {
     qrSettingsError(405, 'Unsupported request.');
 }
 session_write_close();
 mysqli_report(MYSQLI_REPORT_OFF);
 require_once __DIR__ . '/../connect_db.php';
+require_once __DIR__ . '/doc_links.php';
 
 if ($method === 'POST') {
     $enabled = (int) $_POST['enabled'];
+    // Row 1: manual QR. Row 2: bank QR, left alone if a page opened before this option did not send it.
+    $values = "(1,$enabled)" . (isset($_POST['bank_enabled']) ? ',(2,' . (int) $_POST['bank_enabled'] . ')' : '');
     if (!mysqli_query($connection, "CREATE TABLE IF NOT EXISTS manual_qr_settings (
         id TINYINT PRIMARY KEY, enabled TINYINT NOT NULL
     )") || !mysqli_query($connection, "INSERT INTO manual_qr_settings (id,enabled)
-        VALUES (1,$enabled) ON DUPLICATE KEY UPDATE enabled=$enabled")) {
+        VALUES $values ON DUPLICATE KEY UPDATE enabled=VALUES(enabled)")) {
         qrSettingsError(500, 'Could not save the manual QR setting.');
     }
 } else {
@@ -107,4 +120,4 @@ if ($method === 'POST') {
     $row = $rows ? mysqli_fetch_assoc($rows) : null;
     $enabled = (int) ($row['enabled'] ?? 1);
 }
-echo json_encode(['enabled' => $enabled === 1]);
+echo json_encode(['enabled' => $enabled === 1, 'bank_enabled' => cp_bank_qr_enabled($connection)]);

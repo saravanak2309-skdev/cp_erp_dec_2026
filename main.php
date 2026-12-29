@@ -656,20 +656,50 @@ function cpManualQrView(width, height) {
  */
 function cpMarkQrPaid(o) {
     var amount = parseFloat(o.amount) || 0;
-    var reference = window.prompt('Mark ₹' + amount.toFixed(2) + ' as received' + (o.jobcard ? ' for Job Card ' + o.jobcard : '') +
-        '?\n\nCheck the money in the bank app first. This is recorded in your name.\n\nUPI reference no. (optional):', '');
-    if (reference === null) return;
-    var button = $(o.button).prop('disabled', true);
-    $.ajax({
-        url: 'api/force_mark_qr_paid.php', type: 'POST', dataType: 'json', timeout: 30000,
-        data: { ext_transaction_id: o.extId || '', manual: o.extId ? 0 : 1, jobcard_no: o.jobcard || '',
-                amount: amount.toFixed(2), payment_source: o.source || '', customer_name: o.customer || '', reference: reference }
-    }).done(function (result) {
-        if (result && result.status === 'success') o.done(result);
-        else toastr.error((result && result.message) || 'Could not mark the payment.');
-    }).fail(function (xhr) {
-        toastr.error(xhr.responseText && xhr.status === 401 ? xhr.responseText : 'Could not mark the payment. Please try again.');
-    }).always(function () { button.prop('disabled', false); });
+    if ($('#cpMarkPaidDialog').length) return;
+    // Our own window: browsers can block or skip prompt(), and the click then did nothing.
+    var dialog = $('<dialog id="cpMarkPaidDialog" style="border:0;border-radius:10px;padding:20px;width:400px;max-width:92vw;box-shadow:0 10px 40px rgba(0,0,0,.4);">' +
+        '<form><h5 style="margin:0 0 10px;">Mark as Paid</h5><p class="cp-mp-text" style="margin:0 0 8px;"></p>' +
+        '<p style="margin:0 0 12px;font-size:13px;color:#555;">Check the money in the bank app first. This is recorded in your name.</p>' +
+        '<label style="display:block;font-size:13px;">UPI reference no. (optional)' +
+        '<input type="text" class="form-control cp-mp-ref" maxlength="50" autocomplete="off"></label>' +
+        '<p class="cp-mp-error" role="alert" style="margin:10px 0 0;color:#c0392b;font-size:13px;"></p>' +
+        '<div style="margin-top:14px;text-align:right;"><button type="button" class="btn btn-secondary btn-sm cp-mp-cancel">Cancel</button> ' +
+        '<button type="submit" class="btn btn-success btn-sm">Yes, payment received</button></div></form></dialog>');
+    var sending = false;
+    dialog.find('.cp-mp-text').text('₹' + amount.toFixed(2) + ' received' + (o.jobcard ? ' for Job Card ' + o.jobcard : '') + '?');
+    function closeDialog() { dialog[0].close(); dialog.remove(); }
+    dialog.find('.cp-mp-cancel').on('click', closeDialog);
+    dialog.on('cancel', function (event) { if (sending) event.preventDefault(); });
+    dialog.on('close', function () { dialog.remove(); }); // Esc
+    // Keep the shortcuts of the screen behind out of this window
+    dialog.on('keydown keyup focusin', function (event) { event.stopPropagation(); });
+    dialog.find('form').on('submit', function (event) {
+        event.preventDefault();
+        if (sending) return;
+        sending = true;
+        var buttons = dialog.find('button').add(o.button).prop('disabled', true);
+        var error = dialog.find('.cp-mp-error').text('');
+        $.ajax({
+            url: 'api/force_mark_qr_paid.php', type: 'POST', dataType: 'json', timeout: 30000,
+            data: { ext_transaction_id: o.extId || '', manual: o.extId ? 0 : 1, jobcard_no: o.jobcard || '',
+                    amount: amount.toFixed(2), payment_source: o.source || '', customer_name: o.customer || '',
+                    reference: $.trim(dialog.find('.cp-mp-ref').val()) }
+        }).done(function (result) {
+            if (!result || result.status !== 'success') {
+                error.text((result && result.message) || 'Could not mark the payment.');
+                return;
+            }
+            closeDialog();
+            o.done(result);
+        }).fail(function (xhr) {
+            error.text(xhr.status === 401 ? 'Please sign in again.' :
+                'No answer from the server. Check the QR Payment Report before trying again.');
+        }).always(function () { sending = false; buttons.prop('disabled', false); });
+    });
+    dialog.appendTo('body');
+    dialog[0].showModal();
+    dialog.find('.cp-mp-ref').trigger('focus');
 }
 
 var _ssrTitles = {

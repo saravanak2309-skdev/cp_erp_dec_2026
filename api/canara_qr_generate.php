@@ -15,6 +15,7 @@ require __DIR__ . '/require_login.php';
 
 include_once __DIR__ . '/../connect_db.php';
 include_once __DIR__ . '/canara_bank_lib.php';
+include_once __DIR__ . '/doc_links.php';
 if (isset($connection) && $connection) cb_ensure_table($connection);
 
 $amount         = isset($_POST['amount'])         ? floatval($_POST['amount'])                                    : 0;
@@ -44,10 +45,17 @@ if ($safe_jc && $payment_source) {
         echo json_encode([
             'success'      => false,
             'already_paid' => true,
+            'amount'       => floatval($dup['amount']),
             'error'        => 'Job Card ' . $jobcard_no . ' ' . $payment_source . ' payment already completed (₹' . number_format($dup['amount'], 2) . ').',
         ]);
         exit;
     }
+}
+
+// ── Switched off by an administrator: the screens then offer the manual QR ──
+if (!cp_bank_qr_enabled($connection)) {
+    echo json_encode(['success' => false, 'bank_off' => true, 'error' => 'The bank QR is switched off in Manual QR Settings.']);
+    exit;
 }
 
 // ── Call FastAPI first — get the bank-registered transaction_id ───────────────

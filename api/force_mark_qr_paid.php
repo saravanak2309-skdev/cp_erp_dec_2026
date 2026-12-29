@@ -90,7 +90,9 @@ if ($parked === null && $jcno > 0) {
     $parked = $qry ? mysqli_fetch_assoc($qry) : null;
 }
 $done = ['transaction_id' => $ext_id];
-if (!$parked || $source === 'JC') {
+// The cash / online split was changed after the hold: its saved figures are out of date, so the open screen converts it
+$changed = $parked && $manual && abs($amount - floatval($parked['balance_gpay'])) > 0.009;
+if (!$parked || $source === 'JC' || $changed) {
     fmqp_reply('success', $jcno > 0 ? "Payment marked as received for Job Card $jclist." : 'Payment marked as received.', $done);
 }
 $jcnos = $parked['jobcard_nos'] ?: strval($parked['jobcard_no']); // several Job Cards can be closed together

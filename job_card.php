@@ -1029,7 +1029,8 @@ function fnDeliveryOption(pType)
 		$('#delivery_dt_tm_txt').show();
 	}
 }
-function Convert_and_Close_JCs(pBypassBalanceCheck)
+// pAfterPayment: the QR balance payment has just been confirmed, so nothing is left to ask
+function Convert_and_Close_JCs(pBypassBalanceCheck, pAfterPayment)
 {
 	var sqno="",sino="";
 	jcnos=$("#jobcard_no_txt").text();
@@ -1046,7 +1047,7 @@ function Convert_and_Close_JCs(pBypassBalanceCheck)
 	// Zero-discount confirm: skip for WalkIn customers (they rarely get discounts) and
 	// skip when pBypassBalanceCheck=true (user already confirmed "Convert to SQ?" — a
 	// second dialog is confusing and blocks the close).
-	if(discount_txt==0 && !pBypassBalanceCheck)
+	if(discount_txt==0 && !pBypassBalanceCheck && !pAfterPayment)
 	{
 		var _custTypeForDiscChk = $('input[name="customer_type_txt"]:checked').val();
 		if (_custTypeForDiscChk !== 'WalkIn') {
@@ -1163,7 +1164,12 @@ function Convert_and_Close_JCs(pBypassBalanceCheck)
 		  "skip_journal_txt":_skipJournal
 	},
 	success: function (response) {
-		if(response!="Failed")
+		if(response=="Job Card already Closed")
+		{
+			toastr.info("Job Card " + $("#jobcard_no_txt").text() + " is already closed.");
+			fnRefreshDashboardLists();
+		}
+		else if(response!="Failed")
 		{
 			sqno=response;
 			$('#sq_no_txt').text(sqno);
@@ -2687,11 +2693,28 @@ var _qrShown = null;
 function _qrSetShown(kind, amount) {
 	_qrShown = kind ? { kind: kind, amount: amount } : null;
 	$('.cp-qr-kind').html(cpQrBadge(kind));
-	$('.cp-mark-paid').toggle(!!kind && _canaraPaymentStatus !== 'SUCCESS');
+	// Opening a card to close it locks the whole payment panel, this button included
+	$('.cp-mark-paid').prop('disabled', false).toggle(!!kind && _canaraPaymentStatus !== 'SUCCESS');
 }
 function _qrClear() {
 	$('#qrcode').empty();
 	_qrSetShown(null);
+}
+
+/** The balance is paid by QR: turn the Job Card into a Sales Quote without another click. */
+function _qrConvertAfterPayment(paidAmount) {
+	var jobcard = $.trim($('#jobcard_no_txt').text());
+	if (_canaraLastPType !== 'SQ' || !jobcard || parseInt($('#sq_no_txt').text())) return; // an advance does not close the card
+	var entered = parseFloat($('#balance_gpay_txt').val()) || 0;
+	if (Math.abs(entered - paidAmount) > 0.009) {
+		toastr.warning('₹' + paidAmount.toFixed(2) + ' was paid, but the Online amount is now ₹' + entered.toFixed(2) + '. Correct it, then click Close JC >> SQ.', '', {timeOut: 10000});
+		return;
+	}
+	setTimeout(function () { // let the PAID mark show first
+		if ($.trim($('#jobcard_no_txt').text()) !== jobcard || _canaraPaymentStatus !== 'SUCCESS') return;
+		qrPopupClose();
+		Convert_and_Close_JCs(false, true);
+	}, 400);
 }
 
 /** Everything that changes on screen once the money is in, whoever confirmed it. */
@@ -2710,6 +2733,8 @@ function _qrPaid(convertedSq) {
 		$('#saveBtn, #itemDiscountBtn, #printBtn, #newBtn, #goBtn, #parkQrBtn, #printSQBtn, #generateQrAdvBtn, #generateQrBtn, #nextBtn, #add_new_plus_btn').hide();
 		$('#closeBtn').show().prop('disabled', false);
 		fnRefreshDashboardLists();
+	} else if (_qrShown) {
+		_qrConvertAfterPayment(_qrShown.amount);
 	}
 }
 
@@ -2961,6 +2986,7 @@ function generate_qrcode(pType) {
 					$("#qr_status_success").show();
 					$("#closeBtn").prop("disabled", false).show();
 					toastr.info(res.error); // "Job Card X payment already completed"
+					_qrConvertAfterPayment(parseFloat(res.amount) || 0);
 				} else {
 					showFallbackQR();
 					$("#closeBtn").prop("disabled", false);

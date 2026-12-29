@@ -74,6 +74,18 @@ function cp_qr_kind($extId)
 	return strpos((string)$extId, 'MANUAL') === 0 ? 'MANUAL' : 'BANK';
 }
 
+/** Bank QR switch on the Manual QR Settings screen: row 2 of manual_qr_settings. On unless switched off. */
+function cp_bank_qr_enabled($connection)
+{
+	try {
+		$qry = mysqli_query($connection, 'SELECT enabled FROM manual_qr_settings WHERE id=2');
+		$row = $qry ? mysqli_fetch_assoc($qry) : null;
+	} catch (Throwable $e) {
+		$row = null; // the table appears with the first Save
+	}
+	return (int)($row['enabled'] ?? 1) === 1;
+}
+
 function cp_qr_badge($kind)
 {
 	if (!$kind) return '';
