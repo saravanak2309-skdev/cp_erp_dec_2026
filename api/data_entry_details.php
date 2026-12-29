@@ -362,7 +362,7 @@ if(isset($_POST['action']))
 		}
 		else if($action == 'del')
 		{
-			$sql="DELETE FROM  product_material_details where product_material_id ='".$_POST['product_material_id']."'";
+			$sql="DELETE FROM  product_material_details where product_material_id =".intval($_POST['code']);
 			mysqli_query($connection,$sql); 
 			$result = "success";
 		}
