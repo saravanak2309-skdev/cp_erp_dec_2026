@@ -232,7 +232,7 @@ $(document).ready(function () {
 			if(data[i].opening_balance<0) $("#debit_ob").prop("checked", true); else $("#credit_ob").prop("checked", true);
 			
 			$('#cust-code').attr("disabled",true);
-			$('#cust-name').attr("disabled",true);
+			$('#cust-name').attr("disabled",false);
 	  }
 	  $('#customerModalLabel').text('Edit Customer');
 	  $('#customerModal').modal('show');

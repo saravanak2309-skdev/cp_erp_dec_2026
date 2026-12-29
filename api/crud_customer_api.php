@@ -74,13 +74,24 @@ elseif ($action == 'create') {
 }
 elseif ($action == 'update') {
 	$d = cust_form();
-	if (!cust_rows("SELECT customer_code FROM customer_master WHERE customer_code='{$d['code']}'")) cust_reply('This customer was not found. Close this window and open Edit again.');
+	$d['name'] = trim($d['name']);
+	$now = cust_rows("SELECT customer_name FROM customer_master WHERE customer_code='{$d['code']}'");
+	if (!$now) cust_reply('This customer was not found. Close this window and open Edit again.');
+	if ($d['name'] === '') cust_reply('Enter the customer name');
+	$renamed = stripslashes($d['name']) !== trim($now[0]['customer_name']);
+	if ($renamed) {
+		if (preg_match('/[~^]/', $d['name'])) cust_reply('Customer name cannot contain ~ or ^');
+		if (cust_rows("SELECT customer_code FROM customer_master WHERE customer_name='{$d['name']}' AND customer_code<>'{$d['code']}'")) cust_reply('Customer Name Already Exists');
+	}
+	else $d['name'] = cp_sql_safe($now[0]['customer_name']); // stray spaces in an old name are kept: trimmed, it can clash with another customer
+	// Vouchers and the trial balance show the name kept in achead_master
+	$account_name = $renamed ? "acname=LEFT('{$d['name']}',100), " : '';
 	// achead_master.achead and link_key hold 30 characters, so longer codes are cut short in them
 	cust_save([
 		"UPDATE customer_master SET customer_name='{$d['name']}', customer_type='{$d['customertype']}', customer_addr1='{$d['address1']}', customer_addr2='{$d['address2']}',
 			customer_city='{$d['city']}', customer_state_code='{$d['state']}', customer_state='{$d['stateName']}', gst_no='{$d['gst']}', mobile_no='{$d['phone']}',
 			customer_email_id='{$d['email']}' WHERE customer_code='{$d['code']}'",
-		"UPDATE achead_master SET opening_balance={$d['opening_balance']} WHERE achead=LEFT('{$d['code']}',30)",
+		"UPDATE achead_master SET {$account_name}opening_balance={$d['opening_balance']} WHERE achead=LEFT('{$d['code']}',30)",
 		"UPDATE journal_details SET amount={$d['opening_balance']} WHERE achead='{$d['code']}' AND link_key=LEFT('OPBAL_{$d['code']}',30)",
 	]);
 	cust_reply('Success');
