@@ -2,6 +2,9 @@
 session_start();
 include_once "connect_db.php";
 include_once "page_guard.php";
+require_once "api/doc_links.php";
+$first_day = cp_report_first_day(); // earliest date this user may see, '' = no limit
+if ($first_day !== '') $first_day = date('d-m-Y', strtotime($first_day));
 ?>
 <style>
 /* ── Layout: full width, no sidebar ── */
@@ -267,10 +270,8 @@ div.dt-container div.dt-length select { width: 50px; }
 $(document).ready(function() {
 	SetUpBasics();
 	$('.datepicker').removeClass('hasDatepicker').datepicker({
-		<?php if($_SESSION["user_type"]=="OPERATOR") { ?>
-		minDate: -2,
-		<?php } else if($_SESSION["user_type"]=="ACCOUNTANT") { ?>
-		minDate: -7,
+		<?php if($first_day !== '') { ?>
+		minDate: '<?php echo $first_day; ?>',
 		<?php } ?>
 		dateFormat: 'dd-mm-yy'
 	});
@@ -368,7 +369,7 @@ function fnSearch() {
 	var product_type_txt = $('#product_type_txt').val();
 
 	if (!from || !to) { toastr.error("Please select both dates."); return; }
-	if (!validReportRange(from, to)) return;
+	if (!validReportRange(from, to, '<?php echo $first_day; ?>')) return;
 
 	$('#reportResultDiv').html('<div style="text-align:center;padding:60px;color:#94a3b8;"><div class="spinner-border text-primary" role="status"></div><br><br>Loading report data...</div>');
 	$('#sidebarPanels').html('');

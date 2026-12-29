@@ -8,6 +8,10 @@ if(isset($_POST['from']))
 {
 	$from = date("Y-m-d", strtotime($_POST['from']));
 	$to = date("Y-m-d", strtotime($_POST['to']));
+	// The screen checks this too, but a typed date or a direct request must not get past it
+	$first_day = cp_report_first_day();
+	if($first_day !== '' && $from < $first_day)
+		exit('<div class="alert alert-warning m-3">You can view only the last 3 days. Choose a From Date of '.date('d-m-Y', strtotime($first_day)).' or later.</div>');
 	$sql="SELECT * FROM sales_quotation_master where quotation_dt_tm between '".$from." 00:00:00' and '".$to." 23:59:59'";  
 	$customer_code_txt=$_POST["customer_code_txt"];
 

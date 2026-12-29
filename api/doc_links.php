@@ -86,6 +86,13 @@ function cp_bank_qr_enabled($connection)
 	return (int)($row['enabled'] ?? 1) === 1;
 }
 
+/** First day (Y-m-d) this user may see in a report, or '' for no limit: administrators see all, others today and the two days before. */
+function cp_report_first_day()
+{
+	if (in_array($_SESSION['user_type'] ?? '', ['ADMIN', 'SUPERADMIN'], true)) return '';
+	return date('Y-m-d', strtotime('-2 days'));
+}
+
 function cp_qr_badge($kind)
 {
 	if (!$kind) return '';
