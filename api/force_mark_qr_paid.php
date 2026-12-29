@@ -26,6 +26,11 @@ function fmqp_reply($status, $message, $extra = []) {
     exit;
 }
 
+/** The first $max characters. Not mb_substr: PHP's mbstring extension is missing on some servers. */
+function fmqp_cut($text, $max) {
+    return preg_match('/^.{0,' . $max . '}/us', trim((string)$text), $m) ? $m[0] : '';
+}
+
 $esc    = fn($v) => mysqli_real_escape_string($connection, (string)$v);
 $ext_id = trim($_POST['ext_transaction_id'] ?? '');
 $jclist = implode(',', cp_int_list($_POST['jobcard_no'] ?? '')); // one payment can cover several Job Cards
@@ -33,7 +38,7 @@ $jcno   = intval($jclist);
 $manual = !empty($_POST['manual']);
 $amount = round(floatval($_POST['amount'] ?? 0), 2);
 $source = in_array($_POST['payment_source'] ?? '', ['JC', 'SQ'], true) ? $_POST['payment_source'] : '';
-$ref    = $esc(mb_substr(trim($_POST['reference'] ?? ''), 0, 50));
+$ref    = $esc(fmqp_cut($_POST['reference'] ?? '', 50));
 $user   = $_SESSION['user_name'];
 $marker = $esc('MANUAL_OVERRIDE_' . $user);
 $now    = date('Y-m-d H:i:s');
@@ -68,7 +73,7 @@ if ($manual) {
     $saved = mysqli_query($connection, "INSERT INTO canara_transactions
         (ext_transaction_id, jobcard_no, payment_source, amount, status, customer_name, rrn, txn_id, created_at, updated_at, paid_at)
         VALUES ('$ext_id', " . ($jcno > 0 ? "'$jclist'" : 'NULL') . ', ' . ($source ? "'$source'" : 'NULL') . ", $amount, 'SUCCESS',
-                NULLIF('" . $esc(mb_substr(trim($_POST['customer_name'] ?? ''), 0, 100)) . "',''), NULLIF('$ref',''), '$marker', '$now', '$now', '$now')");
+                NULLIF('" . $esc(fmqp_cut($_POST['customer_name'] ?? '', 100)) . "',''), NULLIF('$ref',''), '$marker', '$now', '$now', '$now')");
     if (!$saved) fmqp_reply('error', 'The payment could not be saved. Please try again.');
 } else {
     $safe_ext = $esc($ext_id);

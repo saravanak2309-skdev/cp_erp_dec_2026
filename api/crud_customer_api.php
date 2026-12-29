@@ -58,7 +58,7 @@ elseif ($action == 'create') {
 	$d['code'] = trim($d['code']);
 	$d['name'] = trim($d['name']);
 	if ($d['code'] === '' || $d['name'] === '') cust_reply('Enter the customer code and name');
-	if (mb_strlen(stripslashes($d['code'])) > 50) cust_reply('Customer code can have at most 50 characters');
+	if (preg_match('/^.{51}/us', stripslashes($d['code']))) cust_reply('Customer code can have at most 50 characters');
 	if (preg_match('/[~^]/', $d['code'] . $d['name'])) cust_reply('Customer code and name cannot contain ~ or ^');
 	if (cust_rows("SELECT achead FROM achead_master WHERE achead=LEFT('{$d['code']}',30)")) cust_reply('Customer(account head) Code Already Exists');
 	if (cust_rows("SELECT customer_code FROM customer_master WHERE customer_code='{$d['code']}'")) cust_reply('Customer Code Already Exists');
