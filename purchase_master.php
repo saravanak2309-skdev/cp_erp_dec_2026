@@ -242,7 +242,7 @@ div.dt-container div.dt-length label { width: 55%; }
 	<div class="pm-filter-bar" id="purchaseFilterBar">
 		<div class="pm-filter-group">
 			<label>From Date</label>
-			<input type="date" id="pm_from_date" value="<?php echo date('Y-m-01'); ?>" />
+			<input type="date" id="pm_from_date" value="<?php echo date('Y-m-d'); ?>" />
 		</div>
 		<div class="pm-filter-group">
 			<label>To Date</label>
