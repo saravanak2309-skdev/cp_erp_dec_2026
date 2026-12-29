@@ -3,6 +3,57 @@ session_start();
 require __DIR__ . '/require_login.php';
 include_once '../connect_db.php';
 require_once __DIR__ . '/doc_links.php';
+
+/**
+ * Customer address as postal lines: street, area, "City - PIN", state.
+ * Staff often type the PIN in the city box, or the city and state again in the street lines; show each once.
+ */
+function cp_address_lines($cust)
+{
+	$clean = function($text) {
+		$text = trim(preg_replace('/\s+/', ' ', (string)$text), ' ,-');
+		return preg_match('/^(0|\.|x+|null|nil|na|n\/a)?$/i', $text) ? '' : $text;
+	};
+	$pin_re = '[1-9]\d{2} ?\d{3}';
+	$city = $clean($cust['customer_city']);
+	$state = $clean($cust['customer_state']);
+	$pin = str_replace(' ', '', $clean($cust['customer_pin_code']));
+	if(preg_match("/^(.*?)[ ,-]*($pin_re)\.?$/", $city, $m) && ($pin === '' || $pin === str_replace(' ', '', $m[2])))
+	{
+		$city = $clean($m[1]);
+		$pin = str_replace(' ', '', $m[2]);
+	}
+	$place = $city === '' ? '' : '(?:\b'.preg_quote($city, '/').')?';
+
+	$lines = $seen = [];
+	foreach(['customer_addr1', 'customer_addr2'] as $field)
+	{
+		$parts = [];
+		foreach(explode(',', (string)$cust[$field]) as $part)
+		{
+			$part = $clean($part);
+			// "... Chennai - 600 033" at the end of a street line, or the PIN on its own
+			if(preg_match("/^(?:(.*?) ?$place ?- ?|$place ?)($pin_re)\.?$/i", $part, $m)
+				&& ($pin === '' || $pin === str_replace(' ', '', $m[2])))
+			{
+				$pin = str_replace(' ', '', $m[2]);
+				$part = $clean($m[1]);
+			}
+			$key = strtoupper(rtrim($part, '.'));
+			if($part === '' || $key === strtoupper($city) || $key === strtoupper($state)) continue;
+			if(strlen($key) > 3 && isset($seen[$key])) continue;
+			$seen[$key] = true;
+			$parts[] = $part;
+		}
+		if($parts) $lines[] = implode(', ', $parts);
+	}
+	$title = fn($text) => ucwords(strtolower($text), ' -.(');
+	$town = implode(' - ', array_filter([$title($city), $pin], 'strlen'));
+	if($town !== '') $lines[] = $town;
+	if($state !== '' && $lines) $lines[] = $title($state);
+	return $lines;
+}
+
 $result="";
 if(isset($_GET['from']))
 {
@@ -83,8 +134,20 @@ if(isset($_GET['from']))
 		$total_amount+=$amount;
 	}
 
+	// Whose ledger this is: printed above the table
+	$party = '';
+	$query = mysqli_query($connection, "SELECT customer_name, customer_addr1, customer_addr2, customer_city, customer_state, customer_pin_code
+		FROM customer_master WHERE TRIM(customer_code)=TRIM('".mysqli_real_escape_string($connection, $_GET['achead'] ?? '')."') LIMIT 1");
+	if($query && $cust = mysqli_fetch_assoc($query))
+	{
+		$lines = cp_address_lines($cust) ?: ['Address not entered'];
+		$party = '<div id="ledgerParty" style="text-align:left;padding:4px 2px 12px;max-width:640px;line-height:1.5;text-wrap:balance;">'
+			.'<div style="font-weight:700;">'.htmlspecialchars((string)$cust['customer_name']).'</div>'
+			.'<div>'.implode('</div><div>', array_map('htmlspecialchars', $lines)).'</div></div>';
+	}
+
 	$box = fn($label,$value) => '<tr><td align="right" width="50%">'.$label.' : </td><td><div style="border:1px solid black;background-color:white;text-align:right;padding:2px;">'.$value.'</div></td></tr>';
-	$result ='<div class="row"><div class="col-10" id="printable_div">';
+	$result ='<div class="row"><div class="col-10" id="printable_div">'.$party;
 	$result.='<table class="table table-bordered table-hover table-condensed table-striped" id="resultDetailTable">';
 	$result.='<thead class="table-dark"><tr><th>SNo</th><th>DATE</th><th>ACHEAD</th><th>JC No</th><th>SQ No</th><th>DESCRIPTION</th><th>Dr</th><th>Cr</th></tr></thead>';
 	$result.='<tbody>'.$body.'</tbody></table></div>';
