@@ -2,6 +2,12 @@
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
+if (empty($_SESSION['logged_in']) || empty($_SESSION['user_type'])) {
+    // The login has ended: show the sign-in page, not a menu with most options missing
+    session_unset();
+    session_destroy();
+    exit('<script>location.replace("index.php");</script>');
+}
 include_once "connect_db.php";
 ?>
 <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
@@ -19,7 +25,7 @@ include_once "connect_db.php";
 	background-color:pink !important;
 }
 </style>
-<div class="cp-layout-wrapper">
+<div class="cp-layout-wrapper" data-login="<?php echo rawurlencode($_SESSION['user_name'] . '|' . $_SESSION['user_type']); ?>">
 <!-- ── Sidebar ──────────────────────────────────────────────────────────── -->
 <aside class="cp-sidebar bg-darkblue" id="cpSidebar">
 	<div class="offcanvas-md offcanvas-end bg-darkblue" tabindex="-1" id="sidebarMenu" aria-labelledby="sidebarMenuLabel">

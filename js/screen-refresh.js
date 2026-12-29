@@ -203,19 +203,37 @@
         $.ajax({url: 'api/session_ping.php', dataType: 'json', cache: false, global: false, timeout: 15000})
             .done(function (res) {
                 if (res && res.logged_in === false) window.cpSessionExpired();
+                else if (res && loginChanged(res.login)) showLoginChanged(res.login);
                 else $('#cpSessionExpired').remove();
             });
     }
-    window.cpSessionExpired = function () {
-        if (document.getElementById('cpSessionExpired')) return;
+    function loginBar(text, link) {
+        $('#cpSessionExpired').remove();
         $('<div id="cpSessionExpired" role="alert" style="position:fixed;top:0;left:0;right:0;z-index:20000;' +
-            'background:#b91c1c;color:#fff;text-align:center;padding:10px;font-weight:600;">' +
-            'Your login has ended. Nothing more will be saved until you sign in again. ' +
-            '<a href="index.php" style="color:#fff;text-decoration:underline;">Sign in</a></div>').appendTo('body');
+            'background:#b91c1c;color:#fff;text-align:center;padding:10px;font-weight:600;"></div>')
+            .text(text + ' ').append($('<a href="index.php" style="color:#fff;text-decoration:underline;"></a>').text(link))
+            .appendTo('body');
+    }
+    window.cpSessionExpired = function () {
+        loginBar('Your login has ended. Nothing more will be saved until you sign in again.', 'Sign in');
     };
+
+    // All tabs of a browser share one login. Signing in as someone else in another tab changes this
+    // one too: its next screen has that user's options, and its saves are stored in their name.
+    function loginChanged(login) {
+        const mine = $('.cp-layout-wrapper').attr('data-login');
+        return !!login && !!mine && login !== mine;
+    }
+    function showLoginChanged(login) {
+        loginBar('This browser is now signed in as ' + decodeURIComponent(login).replace(/\|(.*)$/, ' ($1)') +
+            '. Anything saved here is stored in that name.', 'Reload this page');
+    }
     setInterval(checkLogin, 300000);
     document.addEventListener('visibilitychange', function () { if (!document.hidden) checkLogin(); });
     $(document).ajaxComplete(function (e, xhr) {
-        if (xhr && xhr.status === 401 && document.querySelector('.cp-layout-wrapper')) checkLogin();
+        if (!xhr || !document.querySelector('.cp-layout-wrapper')) return;
+        const login = xhr.getResponseHeader('X-CP-Login');
+        if (xhr.status === 401) checkLogin();
+        else if (loginChanged(login)) showLoginChanged(login);
     });
 })(jQuery);
